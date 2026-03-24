@@ -30,6 +30,10 @@ vfactory_v0.2.1_release_clean/characters/*/review/
 *.db-wal
 vfactory_control_panel/logs/
 
+# Legacy/unused copies of runtime
+vfactory_release/
+vfactory_runtime_core/
+
 # OS
 .DS_Store
 Thumbs.db
