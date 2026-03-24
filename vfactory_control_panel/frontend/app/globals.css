@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 222 20% 9%;
+    --foreground: 210 20% 92%;
+
+    --card: 222 18% 12%;
+    --card-foreground: 210 20% 92%;
+
+    --border: 220 14% 20%;
+    --input: 220 14% 22%;
+    --ring: 213 90% 56%;
+
+    --primary: 213 90% 56%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 215 16% 22%;
+    --secondary-foreground: 210 20% 92%;
+
+    --muted: 222 14% 16%;
+    --muted-foreground: 215 14% 58%;
+
+    --accent: 215 20% 24%;
+    --accent-foreground: 210 20% 92%;
+
+    --success: 152 60% 40%;
+    --success-foreground: 152 60% 92%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 38 92% 12%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: "Inter", "SF Pro Display", system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: "Inter", "SF Pro Display", system-ui, -apple-system, sans-serif;
+    @apply tracking-tight;
+  }
+  code, pre, .font-mono, kbd {
+    font-family: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, Monaco, Consolas, monospace;
+  }
+}
+
+/* Log viewer */
+.log-viewer {
+  @apply font-mono text-xs leading-relaxed;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* Scrollbar styling for dark theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-border rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-muted-foreground/40;
+}
+
+/* Focus visible for keyboard nav */
+:focus-visible {
+  @apply outline-none ring-2 ring-ring ring-offset-1 ring-offset-background;
+}

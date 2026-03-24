@@ -1,0 +1,84 @@
+{
+  "_meta": {
+    "name": "Master Face Discovery — FLUX",
+    "description": "Stage 1 discovery with FLUX.1-dev fp8 using split UNETLoader + DualCLIPLoader + VAELoader",
+    "version": "1.0"
+  },
+  "3": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": "{seed}",
+      "steps": "{steps}",
+      "cfg": "{cfg_scale}",
+      "sampler_name": "{sampler}",
+      "scheduler": "{scheduler}",
+      "denoise": 1.0,
+      "model": ["10", 0],
+      "positive": ["6", 0],
+      "negative": ["7", 0],
+      "latent_image": ["5", 0]
+    }
+  },
+  "5": {
+    "class_type": "EmptyLatentImage",
+    "inputs": {
+      "width": "{width}",
+      "height": "{height}",
+      "batch_size": 1
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncodeFlux",
+    "inputs": {
+      "clip_l": "{positive_prompt}",
+      "t5xxl": "{positive_prompt}",
+      "guidance": "{flux_guidance}",
+      "clip": ["11", 0]
+    }
+  },
+  "7": {
+    "class_type": "CLIPTextEncodeFlux",
+    "inputs": {
+      "clip_l": "{negative_prompt}",
+      "t5xxl": "{negative_prompt}",
+      "guidance": "{flux_guidance}",
+      "clip": ["11", 0]
+    }
+  },
+  "8": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["3", 0],
+      "vae": ["12", 0]
+    }
+  },
+  "9": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "filename_prefix": "{output_prefix}",
+      "images": ["8", 0]
+    }
+  },
+  "10": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "{checkpoint}",
+      "weight_dtype": "fp8_e4m3fn"
+    }
+  },
+  "11": {
+    "class_type": "DualCLIPLoader",
+    "inputs": {
+      "clip_name1": "{clip_l}",
+      "clip_name2": "{t5xxl}",
+      "type": "flux"
+    }
+  },
+  "12": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "{vae}"
+    }
+  },
+  "_comment": "Stage 1 FLUX discovery. Uses split model loading: UNETLoader for fp8 transformer, DualCLIPLoader for CLIP-L+T5XXL, VAELoader for FLUX VAE. inject_backend_prompt_encoding rewrites nodes 6/7 with actual prompt text while preserving the DualCLIPLoader connection."
+}

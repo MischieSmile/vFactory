@@ -1,0 +1,86 @@
+blender_ref_count: 17
+blender_refs_source: /mnt/hdd/Jobs/Website/vFactory/vfactory_v0.2.1_release_clean/blenderref
+checkpoint: RealVisXL_V5.0_fp16.safetensors
+created_at: '2026-03-24T23:15:49.991375+00:00'
+description: A 22-year-old goth girl with an influencer aesthetic. Pale porcelain-white
+  skin with a cool undertone. Sharp cheekbones and a defined jawline. Dark smoky eye
+  makeup with winged black eyeliner. Dark burgundy or black lipstick. Thin arched
+  eyebrows. Long straight jet-black hair with blunt bangs. Multiple ear piercings
+  with silver studs and small hoops. A small nose stud on the left nostril. Slim build.
+  Dark alternative fashion style.
+id: goth_girl
+master_face: goth_girl_sdxl_discovery_discovery_0011_00.png
+negative_prompt: ugly, deformed, bad anatomy, blurry, low quality, watermark, signature,
+  doll, toy, CGI, 3d render, illustration, anime, digital art, perfect symmetry, airbrushed
+  skin, overly smooth skin, waxy skin, figurine, mannequin, blonde hair, brown hair,
+  red hair, warm skin tone, tan skin, colorful clothing, preppy style, bright colors,
+  no makeup, natural look
+pipeline_state: identity_pack_complete
+positive_prompt_base: candid photo, DSLR photo, natural skin texture, realistic pores,
+  subtle asymmetry, pale skin with cool undertone, sharp cheekbones, defined jawline,
+  dark smoky eye makeup, winged black eyeliner, dark burgundy lipstick, thin arched
+  eyebrows, long straight jet-black hair with blunt bangs, multiple ear piercings
+  with silver studs, small nose stud, slim build, dark alternative goth fashion, influencer
+  aesthetic
+stage1_discovery:
+  prompt_controls:
+    buckets:
+      expression:
+        allowed:
+        - neutral expression
+        - subtle smirk
+        - serious expression
+        - brooding gaze
+        - confident stare
+        favored:
+        - subtle smirk
+        - brooding gaze
+      hair_color:
+        allowed:
+        - jet-black hair
+        - black hair
+        favored:
+        - jet-black hair
+      hair_shape:
+        allowed:
+        - long straight hair with blunt bangs
+        - long straight hair
+        favored:
+        - long straight hair with blunt bangs
+      lighting:
+        allowed:
+        - soft window light
+        - overcast daylight
+        - warm indoor ambient light
+        - moody low-key light
+        favored:
+        - moody low-key light
+        - soft window light
+      wardrobe:
+        allowed:
+        - black mesh top
+        - black band t-shirt
+        - black leather jacket
+        - dark lace top
+        - black choker and fitted top
+        favored:
+        - black mesh top
+        - black choker and fitted top
+    enabled: true
+    locks:
+      age_band: early 20s
+      gender_presentation: woman
+    randomization:
+      respect_prompt_limit: true
+      stage1_only: true
+      use_defaults_for_missing: true
+    vibes:
+      allowed:
+      - dark romantic energy
+      - quiet intensity
+      - effortless cool
+      - alternative edge
+      - moody influencer aesthetic
+      sample_count: 2
+trigger_token: goth_girl
+updated_at: '2026-03-24T23:44:25.925929+00:00'

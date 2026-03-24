@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+*.egg
+dist/
+build/
+
+# Node
+node_modules/
+.next/
+.turbo/
+
+# Runtime artifacts (large binary data)
+vfactory_v0.2.1_release_clean/ComfyUI/
+vfactory_v0.2.1_release_clean/models/
+vfactory_v0.2.1_release_clean/external/
+vfactory_v0.2.1_release_clean/blenderref/
+vfactory_v0.2.1_release_clean/characters/*/generated/
+vfactory_v0.2.1_release_clean/characters/*/refs/blender_angles/
+vfactory_v0.2.1_release_clean/characters/*/refs/master_face/
+vfactory_v0.2.1_release_clean/characters/*/exported/
+vfactory_v0.2.1_release_clean/characters/*/review/
+
+# Database & logs
+*.db
+*.db-shm
+*.db-wal
+vfactory_control_panel/logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Claude
+.claude/
+
+# Remember plugin
+.remember/
+
+# Env
+.env
+.env.local

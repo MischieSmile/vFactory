@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.DS_Store
+vfactory.egg-info/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg
+.env
+.venv/
+venv/
+
+# Generated character artifacts — not committed
+characters/*/generated/
+characters/*/dataset/
+characters/*/review/scorecards/
+characters/*/logs/
+
+# Planning docs (local working files)
+phase2_plan.md
+phase2_prep.md
+config_ownership.md
+import_map.md

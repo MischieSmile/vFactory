@@ -1,0 +1,693 @@
+# Production-oriented dataset expansion settings for subject LoRA training.
+
+engine_version: 2
+backend: "comfy_sdxl"
+target_dataset_size: 72
+oversample_factor: 2.25
+random_seed: 1337
+default_recipe_preset: "baseline_clean"
+mini_target_count: 10
+workflow_name: "03"
+
+backend_config:
+  name: "comfy_sdxl"
+  workflow_name: "03"
+  vae_override: null
+  decode_mode: "safe_default"
+  identity_adapter: "ipadapter_faceid"
+
+preconditions:
+  require_identity_pack_complete: true
+  required_identity_angles: []
+
+quality_modes:
+  - name: "clean_train"
+    allowed_cameras: ["portrait_85mm", "natural_50mm"]
+    allowed_quality_regimes: ["clean_dslr", "mild_grain"]
+    blocked_imperfections: ["framing_miss", "hand_near_face"]
+    composition_strictness: "high"
+    visibility_strictness: "high"
+  - name: "candid_train"
+    allowed_cameras: ["natural_50mm", "documentary_35mm"]
+    allowed_quality_regimes: ["clean_dslr", "mild_grain", "motion_softness", "slight_jpeg"]
+    blocked_imperfections: []
+    composition_strictness: "medium"
+    visibility_strictness: "medium"
+  - name: "phone_train"
+    allowed_cameras: ["phone_selfie", "mirror_selfie", "top_down_handheld"]
+    allowed_quality_regimes: ["phone_camera", "slight_jpeg", "slight_exposure_miss"]
+    blocked_imperfections: ["framing_miss"]
+    composition_strictness: "medium"
+    visibility_strictness: "medium"
+  - name: "low_light_train"
+    allowed_cameras: ["documentary_35mm", "phone_selfie", "natural_50mm"]
+    allowed_quality_regimes: ["phone_camera", "slight_jpeg", "motion_softness", "slight_exposure_miss", "mild_grain"]
+    blocked_imperfections: ["framing_miss"]
+    composition_strictness: "medium"
+    visibility_strictness: "medium"
+
+render_defaults:
+  width: 1024
+  height: 1024
+  steps: 30
+  cfg_scale: 4.9
+  denoise_strength: 1.0
+  sampler: "dpmpp_2m"
+  scheduler: "karras"
+  identity_weight: 0.46
+  ipadapter_provider: "CUDA"
+  ipadapter_lora_strength: 0.54
+  generation_mode: "txt2img"
+
+recipe_presets:
+  baseline_clean:
+    robustness_enabled: false
+    render_overrides:
+      steps: 30
+      cfg_scale: 4.9
+      denoise_strength: 1.0
+      identity_weight: 0.46
+      ipadapter_lora_strength: 0.54
+    prompt_overrides:
+      max_identity_parts: 4
+      max_realism_tags: 1
+    notes:
+      - "default LoRA training preset"
+  robustness_aug:
+    robustness_enabled: true
+    render_overrides:
+      steps: 30
+      cfg_scale: 4.9
+      denoise_strength: 1.0
+      identity_weight: 0.46
+      ipadapter_lora_strength: 0.54
+    prompt_overrides:
+      max_identity_parts: 4
+      max_realism_tags: 1
+    notes:
+      - "enables robustness-only quality regimes and imperfections"
+  lower_adapter:
+    robustness_enabled: false
+    render_overrides:
+      steps: 30
+      cfg_scale: 4.85
+      denoise_strength: 1.0
+      identity_weight: 0.40
+      ipadapter_lora_strength: 0.35
+    prompt_overrides:
+      max_identity_parts: 4
+      max_realism_tags: 1
+  alternate_checkpoint:
+    robustness_enabled: false
+    render_overrides:
+      steps: 30
+      cfg_scale: 4.9
+      denoise_strength: 1.0
+      identity_weight: 0.46
+      ipadapter_lora_strength: 0.54
+    prompt_overrides:
+      max_identity_parts: 4
+      max_realism_tags: 1
+    notes:
+      - "pair with --checkpoint for quick checkpoint recipe comparison"
+
+planning:
+  per_axis_value_minimum: 2
+  max_same_combo: 1
+  scarcity_boost: 1.7
+  cluster_novelty_boost: 0.6
+  axis_priority:
+    - "framing"
+    - "lighting"
+    - "environment"
+    - "camera"
+    - "wardrobe"
+    - "quality_regime"
+    - "expression"
+  regime_targets:
+    selfie_ratio: 0.16
+    low_light_ratio: 0.16
+    full_body_ratio: 0.14
+    mirror_ratio: 0.08
+    visible_hands_ratio: 0.08
+    hard_daylight_ratio: 0.12
+    close_portrait_ratio: 0.24
+  cross_axis_quotas:
+    - name: "mirror_selfie_lowlight"
+      min_ratio: 0.04
+      axes:
+        camera: ["mirror_selfie"]
+        lighting: ["mixed_screen_light", "low_light_evening", "warm_indoor_lamp"]
+      flags: ["mirror"]
+    - name: "full_body_daylight_street"
+      min_ratio: 0.06
+      axes:
+        framing: ["full_body"]
+        lighting: ["overcast_daylight", "harsh_sunlight"]
+        environment: ["sidewalk_street", "evening_outdoor"]
+    - name: "phone_selfie_compression"
+      min_ratio: 0.05
+      axes:
+        camera: ["phone_selfie", "mirror_selfie"]
+        quality_regime: ["phone_camera", "slight_jpeg", "slight_exposure_miss"]
+      flags: ["selfie"]
+
+identity:
+  reference_pool_default: "mixed"
+  master_reference_weight: 3
+  identity_pack_reference_weight: 2
+  identity_pack_anchor_identity_score_min: 0.48
+  identity_pack_anchor_photographic_score_min: 0.24
+  identity_pack_anchor_face_visibility_min: 0.16
+  lock_prompt_phrases:
+    - "same person as the reference"
+    - "identical face shape and jaw contour"
+    - "identical brow bone structure and brow arch"
+    - "identical eye spacing, eye shape, and eye color"
+    - "identical nose bridge width, nose tip shape, and nostril shape"
+    - "identical lip shape and lip thickness ratio"
+    - "same hairline shape and forehead proportions"
+    - "same skin tone and skin texture"
+    - "same age range"
+    - "consistent facial identity across all frames"
+    - "preserve exact facial proportions from reference"
+  core_prompt_tags:
+    - "photorealistic"
+    - "natural skin texture"
+    - "realistic pores"
+    - "subtle facial asymmetry"
+    - "individual hair strands"
+    - "realistic clothing folds"
+    - "grounded physical realism"
+    - "subsurface skin scattering"
+    - "micro skin detail"
+    - "natural color grading"
+  core_caption_tags: []
+  # NOTE: core_caption_tags should be populated dynamically from character config.
+  # Leave empty here — the pipeline injects trigger_token + character traits at runtime.
+
+prompt_blocks:
+  realism_texture:
+    - "natural skin texture"
+    - "subsurface skin scattering"
+    - "micro skin detail"
+  artifact_suppression:
+    - "painting"
+    - "illustration"
+    - "anime"
+    - "3d render"
+    - "beauty filter"
+    - "airbrushed skin"
+    - "porcelain skin"
+    - "plastic skin"
+    - "waxy skin"
+    - "duplicate person"
+    - "broken anatomy"
+    - "deformed hands"
+    - "face warp"
+    - "empty expression"
+    - "uncanny valley"
+    - "deformed iris"
+    - "deformed pupils"
+    - "extra fingers"
+    - "missing fingers"
+    - "fused fingers"
+    - "mutated hands"
+    - "face merging"
+    - "identity blending"
+    - "ghost face"
+    - "semi-realistic"
+  max_identity_parts: 4
+  max_realism_tags: 1
+
+profiles:
+  - name: "portrait_clean"
+    directory: "portrait_clean"
+    weight: 1.0
+    clean_portrait: true
+    reference_pool: "master_priority"
+    axes:
+      framing: ["extreme_closeup", "head_shoulders", "chest_up"]
+      camera: ["portrait_85mm", "natural_50mm"]
+      lighting: ["overcast_daylight", "window_side_light"]
+      expression: ["neutral", "slight_smile", "serious"]
+      wardrobe: ["fitted_black_top", "dark_sweater"]
+      environment: ["plain_wall", "window_interior", "bedroom_desk"]
+      quality_regime: ["clean_dslr", "mild_grain"]
+    generation_overrides:
+      identity_weight: 0.56
+      cfg_scale: 5.15
+      denoise_strength: 1.0
+  - name: "portrait_candid"
+    directory: "portrait_candid"
+    weight: 1.0
+    reference_pool: "master_priority"
+    axes:
+      framing: ["head_shoulders", "chest_up"]
+      camera: ["natural_50mm", "documentary_35mm"]
+      lighting: ["window_side_light", "warm_indoor_lamp", "overcast_daylight"]
+      expression: ["slight_smile", "distracted", "looking_away", "candid_mid_thought", "talking_lips_parted"]
+      wardrobe: ["fitted_black_top", "dark_sweater", "jacket_coat"]
+      environment: ["bedroom_desk", "cafe", "window_interior"]
+      quality_regime: ["clean_dslr", "slight_jpeg", "mild_grain"]
+    generation_overrides:
+      identity_weight: 0.54
+      cfg_scale: 5.0
+      denoise_strength: 1.0
+  - name: "shoulders_social"
+    directory: "shoulders_social"
+    weight: 0.95
+    selfie: true
+    reference_pool: "mixed"
+    axes:
+      framing: ["head_shoulders", "chest_up"]
+      camera: ["phone_selfie", "mirror_selfie", "top_down_handheld"]
+      lighting: ["window_side_light", "warm_indoor_lamp", "mixed_screen_light"]
+      expression: ["slight_smile", "tired_soft", "distracted", "looking_away"]
+      wardrobe: ["gray_hoodie", "fitted_black_top", "urban_casual"]
+      environment: ["mirror_bathroom", "hallway_transit", "bedroom_desk"]
+      quality_regime: ["phone_camera", "slight_jpeg", "slight_exposure_miss"]
+    generation_overrides:
+      identity_weight: 0.5
+      cfg_scale: 4.9
+      denoise_strength: 1.0
+  - name: "half_body_environmental"
+    directory: "half_body_environmental"
+    weight: 0.95
+    reference_pool: "mixed"
+    axes:
+      framing: ["chest_up", "waist_up"]
+      camera: ["natural_50mm", "documentary_35mm"]
+      lighting: ["overcast_daylight", "window_side_light", "harsh_sunlight"]
+      expression: ["neutral", "slight_smile", "serious", "looking_away", "candid_mid_thought"]
+      wardrobe: ["black_alt_fashion", "dark_sweater", "jacket_coat", "urban_casual"]
+      environment: ["cafe", "sidewalk_street", "window_interior", "bedroom_desk"]
+      quality_regime: ["clean_dslr", "mild_grain", "motion_softness"]
+    generation_overrides:
+      identity_weight: 0.5
+      cfg_scale: 4.95
+      denoise_strength: 1.0
+  - name: "full_body_documentary"
+    directory: "full_body_documentary"
+    weight: 0.72
+    full_body: true
+    reference_pool: "identity_pack_only"
+    axes:
+      framing: ["waist_up", "full_body"]
+      camera: ["documentary_35mm", "natural_50mm"]
+      lighting: ["overcast_daylight", "harsh_sunlight", "warm_indoor_lamp"]
+      expression: ["neutral", "serious", "looking_away", "candid_mid_thought"]
+      wardrobe: ["black_alt_fashion", "jacket_coat", "urban_casual"]
+      environment: ["sidewalk_street", "hallway_transit", "evening_outdoor", "cafe"]
+      quality_regime: ["clean_dslr", "mild_grain", "motion_softness"]
+    generation_overrides:
+      identity_weight: 0.48
+      cfg_scale: 4.85
+      denoise_strength: 1.0
+  - name: "low_light_evening"
+    directory: "low_light_evening"
+    weight: 0.65
+    low_light: true
+    reference_pool: "mixed"
+    axes:
+      framing: ["head_shoulders", "chest_up", "waist_up"]
+      camera: ["documentary_35mm", "phone_selfie", "natural_50mm"]
+      lighting: ["low_light_evening", "mixed_screen_light", "warm_indoor_lamp"]
+      expression: ["serious", "distracted", "looking_away", "tired_soft"]
+      wardrobe: ["fitted_black_top", "jacket_coat", "urban_casual"]
+      environment: ["evening_outdoor", "cafe", "hallway_transit"]
+      quality_regime: ["phone_camera", "slight_jpeg", "motion_softness", "slight_exposure_miss"]
+    generation_overrides:
+      identity_weight: 0.46
+      cfg_scale: 4.8
+      denoise_strength: 1.0
+
+axes:
+  framing:
+    options:
+      - name: "extreme_closeup"
+        weight: 0.55
+        prompt: "extreme close-up portrait, face dominant in frame"
+        caption_tags: ["extreme close-up"]
+      - name: "head_shoulders"
+        weight: 1.0
+        prompt: "head-and-shoulders portrait"
+        caption_tags: ["head-and-shoulders portrait"]
+      - name: "chest_up"
+        weight: 0.95
+        prompt: "chest-up portrait"
+        caption_tags: ["chest-up portrait"]
+      - name: "waist_up"
+        weight: 0.85
+        prompt: "waist-up portrait"
+        caption_tags: ["waist-up portrait"]
+      - name: "full_body"
+        weight: 0.5
+        prompt: "full body portrait, subject fully visible"
+        caption_tags: ["full body"]
+  camera:
+    options:
+      - name: "portrait_85mm"
+        weight: 0.85
+        prompt: "85mm portrait lens feel"
+        caption_tags: ["85mm portrait lens"]
+      - name: "natural_50mm"
+        weight: 1.0
+        prompt: "50mm natural perspective"
+        caption_tags: ["50mm lens"]
+      - name: "documentary_35mm"
+        weight: 0.9
+        prompt: "35mm documentary framing"
+        caption_tags: ["35mm documentary lens"]
+      - name: "phone_selfie"
+        weight: 0.55
+        prompt: "phone selfie perspective"
+        caption_tags: ["phone selfie"]
+        tags: ["selfie"]
+      - name: "mirror_selfie"
+        weight: 0.45
+        prompt: "mirror selfie camera angle"
+        caption_tags: ["mirror selfie"]
+        tags: ["selfie"]
+      - name: "top_down_handheld"
+        weight: 0.45
+        prompt: "slight top-down handheld camera"
+        caption_tags: ["top-down handheld"]
+        tags: ["handheld"]
+  lighting:
+    options:
+      - name: "overcast_daylight"
+        weight: 1.0
+        prompt: "overcast daylight"
+        caption_tags: ["overcast daylight"]
+      - name: "window_side_light"
+        weight: 1.0
+        prompt: "window side light"
+        caption_tags: ["window side light"]
+      - name: "warm_indoor_lamp"
+        weight: 0.75
+        prompt: "warm indoor lamp light"
+        caption_tags: ["warm indoor light"]
+      - name: "harsh_sunlight"
+        weight: 0.55
+        prompt: "harsh sunlight with stronger contrast"
+        caption_tags: ["harsh sunlight"]
+      - name: "low_light_evening"
+        weight: 0.45
+        prompt: "low-light evening scene"
+        caption_tags: ["low light"]
+        tags: ["low_light"]
+      - name: "mixed_screen_light"
+        weight: 0.45
+        prompt: "mixed screen light and ambient practicals"
+        caption_tags: ["mixed screen light"]
+        tags: ["low_light"]
+  expression:
+    options:
+      - name: "neutral"
+        weight: 1.0
+        prompt: "neutral expression"
+        caption_tags: ["neutral expression"]
+      - name: "slight_smile"
+        weight: 0.9
+        prompt: "slight smile"
+        caption_tags: ["slight smile"]
+      - name: "serious"
+        weight: 0.75
+        prompt: "serious expression"
+        caption_tags: ["serious expression"]
+      - name: "distracted"
+        weight: 0.6
+        prompt: "distracted expression"
+        caption_tags: ["distracted"]
+      - name: "looking_away"
+        weight: 0.65
+        prompt: "looking away from camera"
+        caption_tags: ["looking away"]
+      - name: "candid_mid_thought"
+        weight: 0.55
+        prompt: "candid mid-thought expression"
+        caption_tags: ["candid mid-thought"]
+      - name: "talking_lips_parted"
+        weight: 0.45
+        prompt: "talking, lips slightly parted"
+        caption_tags: ["lips parted"]
+      - name: "tired_soft"
+        weight: 0.4
+        prompt: "tired, soft expression"
+        caption_tags: ["soft tired expression"]
+  wardrobe:
+    options:
+      - name: "black_alt_fashion"
+        weight: 0.75
+        prompt: "black alt fashion outfit"
+        caption_tags: ["black alt fashion"]
+      - name: "gray_hoodie"
+        weight: 0.55
+        prompt: "gray hoodie"
+        caption_tags: ["gray hoodie"]
+      - name: "fitted_black_top"
+        weight: 1.0
+        prompt: "fitted black top"
+        caption_tags: ["fitted black top"]
+      - name: "dark_sweater"
+        weight: 0.8
+        prompt: "dark sweater"
+        caption_tags: ["dark sweater"]
+      - name: "jacket_coat"
+        weight: 0.7
+        prompt: "dark jacket or coat"
+        caption_tags: ["dark jacket"]
+      - name: "urban_casual"
+        weight: 0.7
+        prompt: "urban casual outfit"
+        caption_tags: ["urban casual"]
+  environment:
+    options:
+      - name: "plain_wall"
+        weight: 0.9
+        prompt: "plain wall background"
+        caption_tags: ["plain wall"]
+      - name: "bedroom_desk"
+        weight: 0.9
+        prompt: "bedroom or desk interior"
+        caption_tags: ["bedroom interior"]
+      - name: "cafe"
+        weight: 0.8
+        prompt: "cafe interior"
+        caption_tags: ["cafe"]
+      - name: "sidewalk_street"
+        weight: 0.8
+        prompt: "sidewalk or street scene"
+        caption_tags: ["street scene"]
+      - name: "window_interior"
+        weight: 0.75
+        prompt: "interior near a window"
+        caption_tags: ["window interior"]
+      - name: "mirror_bathroom"
+        weight: 0.5
+        prompt: "mirror or bathroom environment"
+        caption_tags: ["mirror interior"]
+        tags: ["selfie"]
+      - name: "hallway_transit"
+        weight: 0.6
+        prompt: "hallway or transit environment"
+        caption_tags: ["hallway"]
+      - name: "evening_outdoor"
+        weight: 0.45
+        prompt: "evening outdoor environment"
+        caption_tags: ["evening outdoor"]
+        tags: ["low_light"]
+  quality_regime:
+    options:
+      - name: "clean_dslr"
+        weight: 1.0
+        prompt: "clean DSLR image quality"
+        caption_tags: ["clean DSLR photo"]
+      - name: "phone_camera"
+        weight: 0.65
+        prompt: "phone camera rendering"
+        caption_tags: ["phone camera"]
+        tags: ["phone_look"]
+      - name: "slight_jpeg"
+        weight: 0.45
+        prompt: "slight JPEG compression"
+        caption_tags: ["slight jpeg compression"]
+        robustness_only: true
+      - name: "mild_grain"
+        weight: 0.55
+        prompt: "mild grain"
+        caption_tags: ["mild grain"]
+        robustness_only: true
+      - name: "motion_softness"
+        weight: 0.4
+        prompt: "slight motion softness"
+        caption_tags: ["slight motion softness"]
+        robustness_only: true
+      - name: "slight_exposure_miss"
+        weight: 0.35
+        prompt: "slight exposure miss"
+        caption_tags: ["slight exposure miss"]
+        robustness_only: true
+
+imperfections:
+  - name: "glasses_glare"
+    probability: 0.14
+    weight: 1.0
+    prompt: "occasional mild glasses glare"
+    caption_tags: ["mild glasses glare"]
+    requires_any_tags: ["selfie", "window_interior", "mirror", "screen"]
+  - name: "framing_miss"
+    probability: 0.12
+    weight: 0.8
+    prompt: "slight framing miss"
+    caption_tags: ["slight framing miss"]
+    robustness_only: true
+  - name: "hair_crossing_face"
+    probability: 0.16
+    weight: 1.0
+    prompt: "a few strands of hair crossing the face"
+    caption_tags: ["hair crossing face"]
+    robustness_only: true
+  - name: "hand_near_face"
+    probability: 0.04
+    weight: 0.4
+    prompt: "hand near the face, partial occlusion only, anatomically correct hand"
+    caption_tags: ["hand near face"]
+    robustness_only: true
+  - name: "phone_hdr"
+    probability: 0.12
+    weight: 0.9
+    prompt: "subtle phone HDR feel"
+    caption_tags: ["phone HDR look"]
+    requires_any_tags: ["phone_look", "selfie"]
+    robustness_only: true
+
+validation:
+  base_profile: "expansion"
+  hard_reject:
+    identity_score_min: 0.42
+    face_visibility_min: 0.14
+    photographic_score_min: 0.2
+    blur_score_min: 0.18
+    contrast_score_min: 0.23
+    skin_texture_score_min: 0.12
+    glasses_consistency_min: 0.28
+    face_geometry_score_min: 0.3
+    ai_artifact_score_max: 0.72
+  review_minimum:
+    identity_score_min: 0.57
+    contrast_score_min: 0.3
+    skin_texture_score_min: 0.2
+    glasses_consistency_min: 0.45
+    face_geometry_score_min: 0.45
+    ai_artifact_score_max: 0.58
+  soft_penalties:
+    identity_score:
+      min: 0.6
+      weight: 0.08
+    photographic_score:
+      min: 0.34
+      weight: 0.04
+    contrast_score:
+      min: 0.34
+      weight: 0.04
+    skin_texture_score:
+      min: 0.26
+      weight: 0.05
+    glasses_consistency_score:
+      min: 0.52
+      weight: 0.04
+    face_geometry_score:
+      min: 0.5
+      weight: 0.04
+    ai_artifact_score:
+      max: 0.52
+      weight: 0.05
+  calibration:
+    enabled: true
+    borderline_margin: 0.04
+    export_examples_per_bucket: 24
+    false_reject_reasons:
+      - "duplicate_similarity_soft"
+      - "background_similarity_soft"
+      - "pose_crop_similarity_soft"
+      - "balance_excluded"
+      - "cluster_overflow"
+      - "ai_look_soft"
+  heuristics:
+    low_light_contrast_relaxation: 0.05
+    low_light_texture_relaxation: 0.03
+    phone_contrast_relaxation: 0.03
+    phone_texture_relaxation: 0.04
+    ai_look_soft_penalty_weight: 0.06
+    hand_quality_soft_penalty_weight: 0.04
+    hand_quality_ai_artifact_min: 0.58
+    hand_quality_geometry_max: 0.46
+    suspicious_accept_composite_max: 0.56
+    suspicious_accept_soft_penalty_min: 0.06
+  duplicate_similarity_soft: 0.91
+  duplicate_similarity_reject: 0.95
+  background_similarity_soft: 0.9
+  background_similarity_reject: 0.95
+  pose_similarity_soft: 0.87
+  pose_similarity_reject: 0.93
+
+balancing:
+  max_per_cluster: 2
+  min_per_profile: 6
+  axis_value_mins:
+    framing: 0.08
+    lighting: 0.08
+    environment: 0.07
+    wardrobe: 0.08
+    camera: 0.07
+    quality_regime: 0.06
+  axis_value_caps:
+    framing: 0.28
+    lighting: 0.26
+    environment: 0.22
+    wardrobe: 0.28
+    camera: 0.24
+    quality_regime: 0.34
+  special_mins:
+    selfie_ratio: 0.14
+    close_portrait_ratio: 0.18
+    low_light_ratio: 0.14
+    full_body_ratio: 0.12
+    mirror_ratio: 0.08
+    visible_hands_ratio: 0.06
+    hard_daylight_ratio: 0.1
+  special_caps:
+    selfie_ratio: 0.18
+    clean_portrait_ratio: 0.3
+    low_light_ratio: 0.18
+    full_body_ratio: 0.14
+    mirror_ratio: 0.12
+    visible_hands_ratio: 0.1
+    hard_daylight_ratio: 0.16
+    close_portrait_ratio: 0.28
+  split_axes:
+    - "profile"
+    - "framing"
+    - "lighting"
+    - "environment"
+    - "wardrobe"
+    - "camera"
+    - "quality_regime"
+
+captions:
+  mode: "sidecar"
+  include_trigger: true
+  max_tags: 12
+  core_identity_tags: []
+  # NOTE: core_identity_tags populated at runtime from character config.
+  # The pipeline reads character description and extracts key identity traits.
+  variable_axes:
+    - "framing"
+    - "camera"
+    - "lighting"
+    - "expression"
+    - "wardrobe"
+    - "environment"
+    - "quality_regime"

@@ -1,0 +1,92 @@
+"""vFactory Control Panel — FastAPI backend."""
+import logging
+import time
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from .config import settings
+from .db import init_db
+from .api import system, characters, jobs, stage1, stage2, stage3, reviews, runtime, operations
+from .jobs.runner import job_runner
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    init_db()
+    settings.logs_path.mkdir(parents=True, exist_ok=True)
+
+    # Ensure characters dir exists so the static mount always works
+    chars_path = settings.chars_path
+    chars_path.mkdir(parents=True, exist_ok=True)
+    app.mount(
+        "/static/characters",
+        StaticFiles(directory=str(chars_path)),
+        name="characters",
+    )
+
+    yield
+    # Shutdown — wait for active jobs then force-kill stragglers
+    logger.info("Shutdown: waiting up to 30s for active jobs to finish...")
+    job_runner.wait_all(timeout=30.0)
+    job_runner.shutdown(timeout=5.0)
+    logger.info("Shutdown complete.")
+
+
+app = FastAPI(
+    title="vFactory Control Panel",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3000",
+    ],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-API-Key"],
+)
+
+@app.middleware("http")
+async def request_logging_middleware(request: Request, call_next):
+    start = time.monotonic()
+    response = await call_next(request)
+    duration = time.monotonic() - start
+    logger.info(
+        "%s %s %d %.3fs",
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration,
+    )
+    return response
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+app.include_router(system.router)
+app.include_router(runtime.router)
+app.include_router(operations.router)
+app.include_router(characters.router)
+app.include_router(jobs.router)
+app.include_router(stage1.router)
+app.include_router(stage2.router)
+app.include_router(stage3.router)
+app.include_router(reviews.router)
+
+
+@app.get("/")
+def root():
+    return {"service": "vFactory Control Panel", "version": "0.1.0", "docs": "/docs"}

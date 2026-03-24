@@ -1,0 +1,886 @@
+# Generation settings
+
+master_face_discovery:
+  discovery_mode: "hybrid"
+  backend: "epicrealism_discovery"
+  description_backend: "sdxl_discovery"
+  fallback_backend: "sdxl_discovery"
+  strict_discovery: false
+  sample_count: 64
+  shortlist_count: 12
+  mini_candidate_count: 4
+  hybrid_allocation:
+    sdxl_discovery: 0.6
+    flux_discovery: 0.3
+    epicrealism_discovery: 0.1
+  prompt_style: "identity_discovery"
+  concept_model_id: "openai/clip-vit-large-patch14"
+  min_age: 18
+  max_age: 30
+  enforce_age_gate: true
+  age_gate_hard_reject: false
+  hard_reject_only: true
+  use_identity_modules: false
+  identity_backend: "none"
+  discovery_generation_backend: "epicrealism_discovery"
+  enable_preview_render: true
+  preview_backend: "sdxl_discovery"
+  preview_count_per_candidate: 2
+  preview_denoise_strength: 0.42
+  preview_steps: 24
+  preview_cfg_scale: 4.8
+  preview_sampler: "dpmpp_2m"
+  preview_scheduler: "karras"
+  face_crop_fallback_enabled: true
+  min_face_area_ratio: 0.10
+  truncation_psi: 0.75
+  preview_prompt_tags:
+    - "broad archetype-level photographic preview"
+    - "social portrait read"
+  diversity_clustering: true
+  diversity_distance_threshold: 0.32
+  width: 1024
+  height: 1024
+  steps: 28
+  cfg_scale: 5.0
+  sdxl_cfg_scale: 5.0
+  flux_guidance: 3.5
+  flux_cfg_scale: 1.0
+  flux_sampler: "euler"
+  flux_scheduler: "beta"
+  flux_steps: 28
+  sampler: "dpmpp_2m"
+  scheduler: "karras"
+  contact_sheet_cols: 4
+  portrait_contract:
+    min_face_visibility: 0.12
+    min_photographic_score: 0.22
+    min_prompt_match: 0.18
+    require_single_subject: true
+    require_face_centered: true
+  prompt_templates:
+    sdxl:
+      encoder: "ClipTextEncodeSdxl"
+      text_g_template: "{portrait_contract}, {identity_archetype}, {accessories}, {mood_environment}"
+      text_l_template: "{character_description}, {hair_styling}, {expression}, {wardrobe}, {photographic_quality}"
+      negative_template: "{negative_prompt}, illustration, cartoon, anime, painting, sketch, render, cgi, doll, figurine, mannequin, multiple people, wide shot, body cut off"
+    flux:
+      encoder: "ClipTextEncodeFlux"
+      clip_l_template: "{gender_age}, {character_description}, {hair_styling}, {accessories}, {expression}"
+      t5xxl_template: "A detailed photograph of {identity_archetype}. {portrait_contract}. They have {hair_styling} and {accessories}. The mood is {mood_environment}. They are wearing {wardrobe}. {photographic_quality}. {character_description}. Important: {anti_collapse}"
+      negative_template: "{negative_prompt}"
+      guidance: 3.5
+  stylegan_model_path: "models/stylegan3/stylegan3-r-ffhq-1024x1024.pkl"
+  stylegan_device: "cuda"
+  stylegan_noise_mode: "const"
+  sdxl_checkpoint: "RealVisXL_V5.0_fp16.safetensors"
+  flux_checkpoint: "flux1-dev-fp8.safetensors"
+  flux_clip_l: "clip_l.safetensors"
+  flux_t5xxl: "t5xxl_fp8_e4m3fn.safetensors"
+  flux_vae: "ae.safetensors"
+  stylegan_repo_dir: "external/stylegan3"
+  stylegan_script_path: ""
+  stylegan_network_pickle: ""
+  stylegan_python_executable: "python3"
+  stylegan_truncation_psi: 0.75
+  identity_search_prompt:
+    realism_tags:
+      - "candid portrait photo"
+      - "natural skin texture"
+      - "DSLR photo"
+    age_band: "early 20s"
+    gender_presentation: "woman"
+    soft_vibe_tags:
+      - "quiet confidence"
+      - "subtle alt energy"
+      - "understated presence"
+    anti_collapse_instructions:
+      - "this is a completely different person with unique bone structure"
+      - "distinct facial geometry: different jaw shape, cheekbone width, brow ridge, nose bridge"
+      - "unique eye spacing, eye shape, and eye color"
+      - "do not converge on a single face template across samples"
+      - "each generation must look like a different human being"
+  concept_overlay_prompt:
+    prompt_tags:
+      - "light editorial polish"
+      - "low-key contemporary styling"
+    include_character_description: false
+    character_field: "discovery_concept_overlay"
+  discovery_buckets:
+    hair_shape:
+      - "short textured hair"
+      - "soft bob haircut"
+      - "shoulder-length waves"
+      - "long straight hair"
+      - "hair tied back"
+    hair_color:
+      - "black hair"
+      - "dark brown hair"
+      - "medium brown hair"
+      - "soft auburn hair"
+      - "dark blonde hair"
+    glasses:
+      - "no glasses"
+      - "no glasses"
+      - "no glasses"
+      - "thin metal-frame glasses"
+      - "clear-frame glasses"
+    expression:
+      - "neutral expression"
+      - "subtle smile"
+      - "serious expression"
+      - "thoughtful candid expression"
+    focal_length:
+      - "35mm documentary lens"
+      - "50mm lens"
+      - "85mm portrait lens"
+    lighting:
+      - "soft window light"
+      - "overcast daylight"
+      - "soft natural daylight"
+      - "warm indoor ambient light"
+    styling:
+      - "minimal makeup"
+      - "soft natural makeup"
+      - "light alt styling"
+      - "clean bare-face styling"
+    wardrobe:
+      - "casual neutral wardrobe"
+      - "simple dark knit top"
+      - "clean monochrome streetwear"
+      - "simple neutral basics"
+    background:
+      - "plain interior background"
+      - "window-side interior"
+      - "cafe interior background"
+      - "outdoor urban background"
+  negative_prompt_additions:
+    - "sketch"
+    - "painting"
+    - "doll"
+    - "toy"
+    - "porcelain skin"
+    - "plastic skin"
+    - "glossy skin"
+    - "waxy skin"
+    - "CGI"
+    - "3d render"
+    - "illustration"
+    - "anime"
+    - "monochrome art"
+    - "stylized portrait"
+    - "digital art"
+    - "beauty filter"
+    - "retouched skin"
+    - "airbrushed skin"
+    - "overly smooth skin"
+    - "perfect symmetry"
+    - "figurine"
+    - "mannequin"
+    - "uncanny valley"
+    - "wax figure"
+    - "overprocessed"
+    - "soft focus"
+    - "bokeh on face"
+    - "deformed iris"
+    - "deformed pupils"
+    - "semi-realistic"
+    - "cropped head"
+    - "out of frame"
+    - "poorly drawn face"
+    - "mutation"
+    - "mutilated"
+    - "extra limb"
+    - "extra fingers"
+    - "missing fingers"
+    - "floating limbs"
+    - "disconnected limbs"
+    - "long neck"
+    - "long body"
+  negative_prompts:
+    - "no hands or objects covering the face"
+    - "no multiple people"
+    - "no group shot"
+    - "no motion blur"
+  shortlist_filter:
+    min_blur_score: 0.16
+    min_face_visibility_score: 0.06
+    min_photographic_score: 0.12
+    preferred_blur_score: 0.22
+    preferred_face_visibility_score: 0.12
+    preferred_photographic_score: 0.22
+    reject_hand_occlusion: true
+    reject_multiple_faces: true
+
+identity_pack:
+  backend: "instantid_sdxl"
+  vae_override: null
+  steps: 30
+  cfg_scale: 5.4
+  sampler: "dpmpp_2m"
+  scheduler: "karras"
+  identity_weight: 0.85
+  ipadapter_provider: "CUDA"
+  ipadapter_lora_strength: 0.88
+  structural_guidance_prompt: "match the head angle, framing, and face position of the reference image"
+  blender_ref_min_face_visibility: 0.06
+  profile_min_abs_yaw_deg: 60.0
+  angle_family_policies:
+    frontal_expression:
+      adapter_source: "master"
+      allow_synthetic_adapter_source: false
+      backend: "current_sdxl"
+      identity_weight_scale: 1.0
+      ipadapter_lora_strength_scale: 1.0
+      cfg_bonus: 0.35
+      steps_bonus: 2
+      retry_cfg_bonus: 0.8
+      retry_steps_bonus: 4
+      prompt_variant: "frontal_locked"
+      retry_pose_strength: "frontal_locked"
+    three_quarter:
+      backend: "instantid_sdxl"
+      adapter_source: "master"
+      allow_synthetic_adapter_source: false
+      identity_weight_scale: 0.97
+      ipadapter_lora_strength_scale: 1.0
+      cfg_bonus: 0.9
+      steps_bonus: 6
+      retry_cfg_bonus: 1.4
+      retry_steps_bonus: 8
+      prompt_variant: "three_quarter_directional"
+      retry_pose_strength: "three_quarter_strong"
+    profile:
+      backend: "instantid_sdxl"
+      adapter_source: "master"
+      allow_synthetic_adapter_source: false
+      identity_weight_scale: 0.95
+      ipadapter_lora_strength_scale: 1.0
+      cfg_bonus: 1.5
+      steps_bonus: 12
+      retry_cfg_bonus: 2.0
+      retry_steps_bonus: 10
+      prompt_variant: "profile_directional"
+      retry_pose_strength: "profile_max"
+  capture_styles:
+    - "DSLR portrait"
+    - "natural portrait photo"
+    - "candid portrait photo"
+  prompt_tags:
+    - "photorealistic"
+    - "natural skin texture"
+    - "realistic pores"
+    - "subtle asymmetry"
+    - "natural facial imperfections"
+    - "soft under-eye detail"
+    - "natural lip texture"
+    - "natural nose bridge"
+    - "realistic hair strands"
+    - "hair flyaways"
+    - "subsurface skin scattering"
+    - "micro skin detail"
+    - "natural color grading"
+    - "RAW photo quality"
+    - "8k uhd"
+  angles:
+    - name: "front"
+      description: "direct front-facing, neutral expression"
+      blender_ref_patterns: ["front", "frontal", "straight_on"]
+    - name: "left_three_quarter"
+      description: "turned slightly left, 3/4 view"
+      blender_ref_patterns: ["left_three_quarter", "left_34", "left34", "three_quarter_left"]
+    - name: "right_three_quarter"
+      description: "turned slightly right, 3/4 view"
+      blender_ref_patterns: ["right_three_quarter", "right_34", "right34", "three_quarter_right"]
+    - name: "left_profile"
+      description: "full left profile"
+      blender_ref_patterns: ["left_profile", "profile_left", "left_side"]
+    - name: "right_profile"
+      description: "full right profile"
+      blender_ref_patterns: ["right_profile", "profile_right", "right_side"]
+    - name: "chin_up"
+      description: "chin tilted upward, slight angle"
+      blender_ref_patterns: ["chin_up", "upward", "up_angle", "looking_up"]
+    - name: "chin_down"
+      description: "chin tilted downward, looking up at camera"
+      blender_ref_patterns: ["chin_down", "downward", "down_angle", "looking_down"]
+    - name: "neutral"
+      description: "neutral relaxed expression, slight angle"
+      blender_ref_patterns: ["neutral", "relaxed"]
+    - name: "slight_smile"
+      description: "gentle natural smile, front-facing"
+      blender_ref_patterns: ["slight_smile", "smile", "soft_smile"]
+    - name: "serious"
+      description: "serious composed expression, slight angle"
+      blender_ref_patterns: ["serious", "stern", "composed"]
+  negative_prompt_additions:
+    - "sketch"
+    - "painting"
+    - "doll"
+    - "toy"
+    - "porcelain skin"
+    - "plastic skin"
+    - "CGI"
+    - "3d render"
+    - "illustration"
+    - "anime"
+    - "monochrome art"
+    - "stylized portrait"
+    - "digital art"
+    - "perfect symmetry"
+    - "airbrushed skin"
+    - "overly smooth skin"
+    - "waxy skin"
+    - "figurine"
+    - "mannequin"
+    - "retouched"
+    - "studio beauty shot"
+    - "professional headshot lighting"
+    - "perfect skin"
+    - "glamour"
+    - "overlit"
+    - "commercial portrait"
+    - "uncanny valley"
+    - "wax figure"
+    - "deformed iris"
+    - "deformed pupils"
+    - "poorly drawn face"
+    - "extra fingers"
+    - "missing fingers"
+    - "fused fingers"
+    - "mutated hands"
+    - "floating limbs"
+    - "disconnected limbs"
+    - "long neck"
+    - "cropped head"
+    - "out of frame"
+    - "face merging"
+    - "identity blending"
+    - "double face"
+    - "ghost face"
+    - "transparent face"
+
+  # ── Stage 2 compare lab ────────────────────────────────────────────────────
+  # Used exclusively by `vfactory compare-identity-backends`.
+  # Does NOT affect the production `build-identity-pack` path.
+  #
+  # STATUS (2026-03-16): Stage 2 modernization PARKED.
+  #
+  # Decision: instantid_sdxl remains the official Stage 2 baseline.
+  #
+  # Root cause of parking:
+  #   - Human review rejected all FLUX Schnell fp8 outputs as too synthetic / over-rendered.
+  #   - Prompt tuning (realism terms, anti-render negatives, pulid_weight reduction) was
+  #     insufficient to overcome the model-level aesthetic ceiling of FLUX Schnell fp8.
+  #   - Full FLUX.1-dev (the model needed to retest) is not available on the current server:
+  #       * flux1-dev.safetensors (BF16, ~23GB) or flux1-dev-fp8.safetensors (~17GB)
+  #       * Server has only 12GB free disk — both variants will not fit
+  #       * No HuggingFace token present — gated model cannot be downloaded
+  #
+  # FLUX compare branches are preserved as research-only code.
+  # Trigger for reopening: server with ≥50GB free disk + HF token for FLUX.1-dev access.
+  #
+  # Do NOT promote any FLUX Schnell fp8 backend against this verdict.
+  compare_lab:
+    # Subset of angles to run — keep short for fast iteration.
+    angles:
+      - "front"
+      - "left_three_quarter"
+      - "right_three_quarter"
+    backends:
+      - id: "instantid_sdxl"
+        label: "OFFICIAL BASELINE — InstantID + RealVisXL"
+      # ── RESEARCH-ONLY backends (parked 2026-03-16) ─────────────────────────
+      # All require full FLUX.1-dev for a valid realism test.
+      # FLUX Schnell fp8 outputs failed human visual review.
+      # Do not promote these until retested on FLUX.1-dev.
+      - id: "pulid_flux"
+        label: "[PARKED] candidate A — PuLID-FLUX (requires flux1-dev)"
+        # Checkpoint for FLUX backbone. Use schnell-fp8 (Apache 2.0) when dev is unavailable.
+        flux_checkpoint: "flux1-dev.safetensors"
+        flux_checkpoint_fallback: "flux1-schnell-fp8.safetensors"
+        pulid_model: "pulid_flux_v0.9.1.safetensors"
+        pulid_weight: 0.9
+      - id: "pulid_flux_dwpose"
+        label: "[PARKED] candidate B — PuLID-FLUX + DWPose ControlNet (requires flux1-dev)"
+        flux_checkpoint: "flux1-dev.safetensors"
+        flux_checkpoint_fallback: "flux1-schnell-fp8.safetensors"
+        pulid_model: "pulid_flux_v0.9.1.safetensors"
+        pulid_weight: 0.9
+        pose_controlnet: "flux_union_controlnet.safetensors"
+        pose_strength: 0.5
+        pose_start: 0.0
+        pose_end: 0.8
+      - id: "pulid_flux_cannypose"
+        label: "[PARKED] candidate C — PuLID-FLUX + Canny ControlNet (requires flux1-dev)"
+        flux_checkpoint: "flux1-dev.safetensors"
+        flux_checkpoint_fallback: "flux1-schnell-fp8.safetensors"
+        pulid_model: "pulid_flux_v0.9.1.safetensors"
+        pulid_weight: 0.9
+        pose_controlnet: "flux_union_controlnet.safetensors"
+        pose_strength: 0.6
+        pose_start: 0.0
+        pose_end: 1.0
+        canny_low_threshold: 100
+        canny_high_threshold: 200
+      - id: "pulid_flux_hybrid_angles"
+        label: "[PARKED] hybrid — DWPose (frontal/3q) + Canny (profiles) (requires flux1-dev)"
+        # BEST technical result from compare lab — 7/7 angles accepted, routing proven.
+        # Angle-family routing logic preserved in full. Retest when flux1-dev is available.
+        flux_checkpoint: "flux1-dev.safetensors"
+        flux_checkpoint_fallback: "flux1-schnell-fp8.safetensors"
+        pulid_model: "pulid_flux_v0.9.1.safetensors"
+        pulid_weight: 0.82
+        pose_controlnet: "flux_union_controlnet.safetensors"
+        # DWPose settings — used for frontal family + three-quarter
+        dwpose_strength: 0.5
+        dwpose_start: 0.0
+        dwpose_end: 0.8
+        # Canny settings — used for profile angles only
+        canny_strength: 0.6
+        canny_start: 0.0
+        canny_end: 1.0
+        canny_low_threshold: 100
+        canny_high_threshold: 200
+      - id: "infiniteyou"
+        label: "candidate D — InfiniteYou"
+        flux_checkpoint: "flux1-dev.safetensors"
+        infiniteyou_model: "infiniteyou_controlnet.safetensors"
+        infiniteyou_image_proj: "infiniteyou_image_proj.safetensors"
+        infiniteyou_weight: 1.0
+
+dataset_expansion:
+  backend: "comfy_sdxl_realvis"
+  images_per_bucket: 15
+  steps: 28
+  cfg_scale: 5.0
+  denoise_strength: 0.52
+  identity_weight: 0.52
+  sampler: "dpmpp_2m"
+  scheduler: "karras"
+  ipadapter_provider: "CUDA"
+  ipadapter_lora_strength: 0.68
+  capture_styles:
+    - "candid photo"
+    - "DSLR photo"
+    - "smartphone photo"
+    - "natural portrait photo"
+  prompt_tags:
+    - "photorealistic"
+    - "natural skin texture"
+    - "realistic pores"
+    - "subtle facial asymmetry"
+    - "natural facial imperfections"
+    - "soft micro-contrast in the skin"
+    - "slightly messy hair"
+    - "individual hair strands"
+    - "hair flyaways"
+    - "ambient light"
+    - "realistic clothing folds"
+    - "slightly imperfect posture"
+    - "soft depth of field"
+    - "subsurface skin scattering"
+    - "micro skin detail"
+    - "natural color grading"
+  negative_prompt_additions:
+    - "sketch"
+    - "painting"
+    - "doll"
+    - "toy"
+    - "beauty filter"
+    - "waxy skin"
+    - "plastic skin"
+    - "porcelain skin"
+    - "airbrushed face"
+    - "perfect symmetry"
+    - "overly smooth skin"
+    - "anime"
+    - "3d render"
+    - "illustration"
+    - "monochrome art"
+    - "stylized portrait"
+    - "digital art"
+    - "duplicate person"
+    - "same pose"
+    - "stiff pose"
+    - "empty expression"
+    - "uncanny valley"
+    - "wax figure"
+    - "deformed iris"
+    - "deformed pupils"
+    - "poorly drawn face"
+    - "extra fingers"
+    - "missing fingers"
+    - "fused fingers"
+    - "mutated hands"
+    - "floating limbs"
+    - "long neck"
+    - "cropped head"
+    - "out of frame"
+    - "face merging"
+    - "identity blending"
+    - "double face"
+    - "ghost face"
+    - "semi-realistic"
+    - "overprocessed"
+  buckets:
+    - name: "portrait_clean"
+      framing: "tight portrait, head and neck in frame"
+      count: 15
+      identity_weight: 0.55
+      cfg_scale: 5.2
+      denoise_strength: 0.48
+      ref_pool: "master_priority"
+      camera_angles:
+        - "eye-level camera"
+        - "slight three-quarter angle"
+        - "slight high angle"
+      lens_profiles:
+        - "85mm portrait lens feel"
+        - "50mm lens feel"
+      lighting_profiles:
+        - "soft window daylight"
+        - "overcast daylight"
+        - "soft natural light"
+      scene_profiles:
+        - "near a large apartment window"
+        - "simple interior wall background"
+        - "quiet bedroom corner"
+      outfit_profiles:
+        - "wearing a black fitted top"
+        - "wearing soft knitwear"
+        - "wearing a simple monochrome top"
+      posture_profiles:
+        - "relaxed upright posture"
+        - "slight shoulder turn"
+      expression_profiles:
+        - "neutral expression"
+        - "soft smile"
+        - "confident direct look"
+    - name: "portrait_candid"
+      framing: "close portrait with a little negative space"
+      count: 15
+      identity_weight: 0.53
+      cfg_scale: 5.0
+      denoise_strength: 0.5
+      ref_pool: "master_priority"
+      camera_angles:
+        - "eye-level camera"
+        - "side angle"
+        - "slight low angle"
+      lens_profiles:
+        - "50mm lens feel"
+        - "85mm portrait lens feel"
+      lighting_profiles:
+        - "soft window daylight"
+        - "warm indoor practical light"
+        - "cafe interior light"
+      scene_profiles:
+        - "apartment interior"
+        - "desk and laptop setting"
+        - "cafe interior"
+      outfit_profiles:
+        - "wearing a black fitted top"
+        - "wearing a tank top with a jacket"
+        - "wearing soft knitwear"
+      posture_profiles:
+        - "casual candid pose"
+        - "slight lean toward the camera"
+        - "caught mid-thought"
+      expression_profiles:
+        - "soft smile"
+        - "thoughtful"
+        - "distant gaze"
+        - "candid mid-thought"
+    - name: "shoulders_social"
+      framing: "head and shoulders social-media portrait"
+      count: 14
+      identity_weight: 0.52
+      cfg_scale: 5.0
+      denoise_strength: 0.55
+      ref_pool: "mixed"
+      capture_styles:
+        - "social-media candid photo"
+        - "DSLR photo"
+        - "smartphone photo"
+      camera_angles:
+        - "eye-level camera"
+        - "slight high angle"
+        - "phone selfie perspective"
+      lens_profiles:
+        - "50mm lens feel"
+        - "smartphone portrait mode feel"
+      lighting_profiles:
+        - "soft window daylight"
+        - "hallway light"
+        - "cafe interior light"
+      scene_profiles:
+        - "elevator mirror"
+        - "bedroom mirror selfie"
+        - "apartment interior"
+      outfit_profiles:
+        - "wearing an oversized hoodie"
+        - "wearing a black fitted top"
+        - "wearing casual streetwear"
+      posture_profiles:
+        - "slight shoulder turn"
+        - "arm slightly lifted near the phone"
+        - "relaxed standing posture"
+      expression_profiles:
+        - "soft smile"
+        - "slight smirk"
+        - "relaxed tired look"
+    - name: "half_body_indoor"
+      framing: "waist-up indoor portrait"
+      count: 15
+      identity_weight: 0.5
+      cfg_scale: 5.0
+      denoise_strength: 0.55
+      ref_pool: "mixed"
+      camera_angles:
+        - "eye-level camera"
+        - "slight side angle"
+        - "slight high angle"
+      lens_profiles:
+        - "50mm lens feel"
+        - "35mm lens feel"
+      lighting_profiles:
+        - "soft window daylight"
+        - "warm indoor practical light"
+        - "hallway light"
+      scene_profiles:
+        - "apartment interior"
+        - "desk and laptop setting"
+        - "university library"
+      outfit_profiles:
+        - "wearing soft knitwear"
+        - "wearing a tank top with a jacket"
+        - "wearing a black fitted top"
+      posture_profiles:
+        - "slightly imperfect posture"
+        - "relaxed standing pose"
+        - "leaning lightly against a wall"
+      expression_profiles:
+        - "neutral expression"
+        - "thoughtful"
+        - "soft smile"
+    - name: "half_body_outdoor"
+      framing: "waist-up outdoor portrait with environment visible"
+      count: 12
+      identity_weight: 0.49
+      cfg_scale: 4.9
+      denoise_strength: 0.57
+      ref_pool: "mixed"
+      camera_angles:
+        - "eye-level camera"
+        - "slight low angle"
+        - "over-shoulder angle"
+      lens_profiles:
+        - "35mm lens feel"
+        - "50mm lens feel"
+      lighting_profiles:
+        - "overcast daylight"
+        - "sunset side light"
+        - "soft daylight in open shade"
+      scene_profiles:
+        - "urban sidewalk"
+        - "balcony or window scene"
+        - "street at dusk"
+        - "bookstore entrance"
+      outfit_profiles:
+        - "wearing casual streetwear"
+        - "wearing a leather jacket"
+        - "wearing a tank top with a jacket"
+      posture_profiles:
+        - "casual candid pose"
+        - "paused mid-step"
+        - "resting one hand in a pocket"
+      expression_profiles:
+        - "distant gaze"
+        - "soft smile"
+        - "confident direct look"
+    - name: "full_body_editorial"
+      framing: "full-body fashion portrait"
+      count: 12
+      identity_weight: 0.48
+      cfg_scale: 4.9
+      denoise_strength: 0.56
+      ref_pool: "identity_pack_only"
+      capture_styles:
+        - "DSLR photo"
+        - "fashion photograph"
+        - "natural portrait photo"
+      camera_angles:
+        - "eye-level camera"
+        - "slight low angle"
+        - "side angle"
+      lens_profiles:
+        - "35mm lens feel"
+        - "50mm lens feel"
+      lighting_profiles:
+        - "sunset side light"
+        - "overcast daylight"
+        - "soft daylight in open shade"
+      scene_profiles:
+        - "city street corner"
+        - "minimal concrete exterior"
+        - "balcony or window scene"
+      outfit_profiles:
+        - "wearing a simple dress"
+        - "wearing a slightly editorial monochrome outfit"
+        - "wearing a leather jacket"
+      posture_profiles:
+        - "standing pose with weight on one leg"
+        - "slight movement in the frame"
+        - "relaxed fashion stance"
+      expression_profiles:
+        - "confident direct look"
+        - "distant gaze"
+        - "neutral expression"
+    - name: "selfie_phone"
+      framing: "smartphone selfie, chest-up framing"
+      count: 12
+      identity_weight: 0.48
+      cfg_scale: 4.9
+      denoise_strength: 0.56
+      ref_pool: "mixed"
+      capture_styles:
+        - "smartphone photo"
+        - "social-media candid photo"
+      camera_angles:
+        - "phone selfie perspective"
+        - "slight high angle"
+        - "mirror selfie perspective"
+      lens_profiles:
+        - "smartphone wide lens feel"
+        - "smartphone portrait mode feel"
+      lighting_profiles:
+        - "bedroom window light"
+        - "elevator mirror light"
+        - "nightlife phone flash"
+      scene_profiles:
+        - "bedroom mirror selfie"
+        - "elevator mirror"
+        - "bathroom mirror"
+      outfit_profiles:
+        - "wearing an oversized hoodie"
+        - "wearing a black fitted top"
+        - "wearing casual streetwear"
+      posture_profiles:
+        - "arm extended with phone"
+        - "mirror selfie stance"
+        - "slightly slouched casual posture"
+      expression_profiles:
+        - "slight smirk"
+        - "soft smile"
+        - "relaxed tired look"
+    - name: "seated_lifestyle"
+      framing: "seated waist-up lifestyle photo"
+      count: 10
+      identity_weight: 0.5
+      cfg_scale: 5.0
+      denoise_strength: 0.55
+      ref_pool: "mixed"
+      camera_angles:
+        - "eye-level camera"
+        - "slight side angle"
+        - "over-shoulder angle"
+      lens_profiles:
+        - "50mm lens feel"
+        - "35mm lens feel"
+      lighting_profiles:
+        - "cafe interior light"
+        - "warm indoor practical light"
+        - "soft window daylight"
+      scene_profiles:
+        - "cafe"
+        - "desk and laptop setting"
+        - "bookstore cafe corner"
+        - "apartment sofa corner"
+      outfit_profiles:
+        - "wearing soft knitwear"
+        - "wearing casual streetwear"
+        - "wearing a black fitted top"
+      posture_profiles:
+        - "seated casually with one arm resting"
+        - "slight lean over a table"
+        - "cross-legged seated posture"
+      expression_profiles:
+        - "thoughtful"
+        - "soft smile"
+        - "candid mid-thought"
+    - name: "walking_street"
+      framing: "full-body or three-quarter street candid"
+      count: 10
+      identity_weight: 0.46
+      cfg_scale: 4.9
+      denoise_strength: 0.56
+      ref_pool: "identity_pack_only"
+      camera_angles:
+        - "eye-level camera"
+        - "slight low angle"
+        - "side angle"
+      lens_profiles:
+        - "35mm lens feel"
+        - "50mm lens feel"
+      lighting_profiles:
+        - "overcast daylight"
+        - "sunset side light"
+        - "street at dusk"
+      scene_profiles:
+        - "urban sidewalk"
+        - "crosswalk"
+        - "city street at dusk"
+        - "subway platform"
+      outfit_profiles:
+        - "wearing casual streetwear"
+        - "wearing a leather jacket"
+        - "wearing a slightly editorial monochrome outfit"
+      posture_profiles:
+        - "walking naturally"
+        - "mid-step candid movement"
+        - "turning back toward the camera"
+      expression_profiles:
+        - "distant gaze"
+        - "neutral expression"
+        - "confident direct look"
+    - name: "low_light_evening"
+      framing: "shoulders-up or waist-up low-light candid"
+      count: 10
+      identity_weight: 0.43
+      cfg_scale: 4.8
+      denoise_strength: 0.56
+      ref_pool: "mixed"
+      capture_styles:
+        - "social-media candid photo"
+        - "smartphone photo"
+        - "DSLR photo"
+      camera_angles:
+        - "eye-level camera"
+        - "side angle"
+        - "phone selfie perspective"
+      lens_profiles:
+        - "35mm lens feel"
+        - "50mm lens feel"
+        - "smartphone low-light photo feel"
+      lighting_profiles:
+        - "neon spill"
+        - "dim restaurant ambient"
+        - "nightlife phone flash"
+      scene_profiles:
+        - "street at dusk"
+        - "bar or restaurant interior"
+        - "hallway at night"
+        - "subway platform at night"
+      outfit_profiles:
+        - "wearing a leather jacket"
+        - "wearing a black fitted top"
+        - "wearing a simple dress"
+      posture_profiles:
+        - "casual candid pose"
+        - "slight lean toward the camera"
+        - "relaxed standing posture"
+      expression_profiles:
+        - "slight smirk"
+        - "relaxed tired look"
+        - "distant gaze"

@@ -1,0 +1,91 @@
+manifest_version: 1
+generated_on: "2026-03-11"
+purpose: "Pinned operator reference for this hardened filesystem-first pipeline."
+
+runtime:
+  python: "3.12.3"
+  comfyui:
+    dir: "/workspace/ComfyUI"
+    api: "http://127.0.0.1:8188"
+  gpu:
+    minimum_vram_gb: 12
+
+python_packages:
+  typer: "0.24.1"
+  rich: "14.3.3"
+  pydantic: "2.12.5"
+  PyYAML: "6.0.3"
+  Pillow: "12.0.0"
+  requests: "2.32.5"
+  opencv-python-headless: "4.13.0.92"
+  numpy: "2.4.0"
+  scikit-image: "0.26.0"
+  transformers: "4.46+"
+  insightface: "0.7.3"
+  onnxruntime-gpu: "1.22.0"
+
+cuda_runtime_wheels:
+  nvidia-cublas-cu12: "12.6.4.1"
+  nvidia-cuda-nvrtc-cu12: "12.6.77"
+  nvidia-cuda-runtime-cu12: "12.6.77"
+  nvidia-cudnn-cu12: "9.10.2.21"
+  nvidia-cufft-cu12: "11.3.0.4"
+  nvidia-nvjitlink-cu12: "12.6.85"
+
+external_repos:
+  stylegan3:
+    repo: "https://github.com/NVlabs/stylegan3"
+    commit: "c233a919a6faee6e36a316ddd4eddababad1adf9"
+
+custom_nodes:
+  ComfyUI_IPAdapter_plus:
+    repo: "https://github.com/cubiq/ComfyUI_IPAdapter_plus.git"
+    commit: "4c9e913"
+    required_classes:
+      - "IPAdapterModelLoader"
+      - "InsightFaceLoader"
+      - "IPAdapterFaceID"
+  ComfyUI_InstantID:
+    repo: "https://github.com/cubiq/ComfyUI_InstantID.git"
+    commit: "a96e8e4"
+  comfyui_controlnet_aux:
+    repo: "https://github.com/Fannovel16/comfyui_controlnet_aux.git"
+    commit: "b49f226"
+
+models:
+  checkpoint:
+    path: "models/checkpoints/RealVisXL_V5.0_fp16.safetensors"
+    min_size_mb: 2000
+  compatibility_checkpoint:
+    path: "models/checkpoints/sd_xl_base_1.0.safetensors"
+    min_size_mb: 2000
+  stylegan3_ffhq:
+    path: "models/stylegan3/stylegan3-r-ffhq-1024x1024.pkl"
+    min_size_mb: 100
+  ipadapter_faceid:
+    path: "models/insightface/ip-adapter-faceid-plusv2_sdxl.bin"
+    min_size_mb: 200
+  instantid_controlnet:
+    path: "models/controlnet/instant_id_controlnet.safetensors"
+    min_size_mb: 1000
+  antelopev2_dir: "models/insightface/models/antelopev2"
+  antelopev2_files:
+    - "1k3d68.onnx"
+    - "2d106det.onnx"
+    - "genderage.onnx"
+    - "glintr100.onnx"
+    - "scrfd_10g_bnkps.onnx"
+
+workflow_contract:
+  startup_must_verify:
+    - "Pinned custom node repo origin URLs"
+    - "Pinned custom node commits"
+    - "Required ComfyUI node classes"
+  rerun_behavior:
+    - "Per-image progress is stored in output_dir/_progress.json"
+    - "Completed output slots are skipped on rerun"
+    - "Stable local filenames are used per job/image slot"
+
+acceptance:
+  command: "vfactory doctor"
+  expected: "0 fails before a production run"

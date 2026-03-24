@@ -1,0 +1,24 @@
+# Validation configuration
+
+# Fixed prompts for consistency checking
+prompts:
+  - name: "front_portrait"
+    prompt: "portrait photo, front-facing, neutral background, soft lighting"
+    seed: 42
+  - name: "three_quarter"
+    prompt: "portrait photo, three-quarter view, natural lighting"
+    seed: 42
+  - name: "full_body"
+    prompt: "full body photo, standing, casual outfit, clean background"
+    seed: 42
+  - name: "candid"
+    prompt: "candid photo, casual setting, natural pose"
+    seed: 42
+
+settings:
+  width: 1024
+  height: 1024
+  steps: 30
+  cfg_scale: 7.0
+  # Number of images per validation prompt
+  images_per_prompt: 2

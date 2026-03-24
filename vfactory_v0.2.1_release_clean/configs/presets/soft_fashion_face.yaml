@@ -1,0 +1,32 @@
+preset:
+  name: soft_fashion_face
+  label: Soft Fashion Face
+  notes: >
+    Lightly styled portrait with soft, flattering lighting. Slightly more
+    polished than neutral_portrait but avoids heavy glamour. Suitable for
+    generating face candidates with a gentle editorial feel — clean skin,
+    subtle warmth, light styling. Does not push into heavy makeup or
+    cinematic territory.
+
+prompts:
+  positive: >
+    professional portrait photograph of one person, gentle expression,
+    face clearly visible and centered, natural beauty, clean healthy skin,
+    subtle warm undertone, soft directional light, light natural makeup,
+    well-groomed hair, simple uncluttered background,
+    shallow depth of field, editorial portrait, color photograph,
+    high resolution, photorealistic
+  negative: >
+    blurry, low quality, overexposed, underexposed,
+    deformed face, broken features, distorted proportions,
+    cropped face, half face, face at edge of frame,
+    multiple people, bad anatomy, extra limbs,
+    cartoon, anime, painting, illustration, 3d render, cgi,
+    heavy makeup, drag makeup, costume, cosplay,
+    harsh shadows, ring light reflection, lens flare,
+    overly saturated, HDR, overprocessed,
+    text, watermark, border
+
+sampler:
+  steps: 30
+  cfg: 5.0
