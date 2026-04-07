@@ -214,3 +214,50 @@ def download_one(rel_path: str, source_url: str) -> Path:
         raise DownloadFailed(f"disk write failed: {exc}") from exc
 
     return dest
+
+
+# ── CLI entry point (invoked by the job runner as a subprocess) ──────
+
+
+def main(argv: list[str]) -> int:
+    """CLI entry used by the job runner.
+
+    Parses --rel-path and --source-url, calls download_one, prints
+    status to stdout, and returns:
+        0 — success (or AlreadyInstalled — dest is already present)
+        1 — any ModelInstallError subclass (InvalidPath / InvalidUrl / DownloadFailed)
+        2 — unexpected error (uncaught exception)
+    """
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(
+        prog="model_install_service",
+        description="Download a single ML weight file to the runtime models directory",
+    )
+    parser.add_argument("--rel-path", required=True, help="Destination path relative to models_dir")
+    parser.add_argument("--source-url", required=True, help="HTTPS URL to download from")
+    args = parser.parse_args(argv)
+
+    print(f"[install] rel_path={args.rel_path}", flush=True)
+    print(f"[install] source_url={args.source_url}", flush=True)
+
+    try:
+        dest = download_one(args.rel_path, args.source_url)
+    except AlreadyInstalled as exc:
+        print(f"[install] already installed: {exc}", flush=True)
+        return 0
+    except ModelInstallError as exc:
+        print(f"[install] FAILED: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+        return 1
+    except Exception as exc:
+        print(f"[install] UNEXPECTED ERROR: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+        return 2
+
+    print(f"[install] installed: {dest}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main(sys.argv[1:]))
