@@ -94,9 +94,9 @@ def update_character(char_id: str, body: CharacterUpdate):
 
 @router.delete("/{char_id}")
 def delete_character(char_id: str, db: Session = Depends(get_db)):
-    """Delete a character and its entire directory."""
-    # Block if any jobs are running for this character
-    from ..models import Job
+    """Delete a character, cascade-delete its job history, and remove its directory."""
+    # Block if any jobs are still running for this character.
+    from ..models import Job, Review
     running = (
         db.query(Job)
         .filter(Job.character_id == char_id, Job.status.in_(["queued", "running"]))
@@ -107,10 +107,32 @@ def delete_character(char_id: str, db: Session = Depends(get_db)):
             status_code=409,
             detail=f"Cannot delete '{char_id}': {running} job(s) still running. Cancel them first.",
         )
+
+    # Cascade-delete historical jobs + their reviews so no orphan rows remain.
+    # Matches the pattern used by job_service.clean_old_jobs (reviews → jobs).
+    # Log files are left on disk; job_service.clean_logs() can sweep them later.
+    old_jobs = db.query(Job).filter(Job.character_id == char_id).all()
+    deleted_jobs = 0
+    deleted_reviews = 0
+    for job in old_jobs:
+        deleted_reviews += (
+            db.query(Review).filter(Review.job_id == job.id).delete(synchronize_session=False)
+        )
+        db.delete(job)
+        deleted_jobs += 1
+    db.commit()
+
     ok, err = character_service.delete_character(char_id)
     if not ok:
+        # DB rows already removed; surface the filesystem error but don't roll back
+        # the cascade — the character is gone from the operator's perspective.
         raise HTTPException(status_code=400, detail=err)
-    return {"deleted": True, "character_id": char_id}
+    return {
+        "deleted": True,
+        "character_id": char_id,
+        "deleted_jobs": deleted_jobs,
+        "deleted_reviews": deleted_reviews,
+    }
 
 
 @router.get("/{char_id}/master-face")
