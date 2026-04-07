@@ -425,16 +425,18 @@ def test_install_endpoint_409_when_another_install_running(client, monkeypatch):
     finally:
         session.close()
 
-    r = client.post("/api/runtime/models/install", json={"rel_path": "checkpoints/new.safetensors"})
-
-    assert r.status_code == 409, f"expected 409, got {r.status_code}: {r.text}"
-    detail = r.json()["detail"].lower()
-    assert "already running" in detail or "another install" in detail
-
-    # Cleanup so the next test in the module-scoped session starts clean.
-    session = app_db.get_session()
+    # Request + assert wrapped so cleanup ALWAYS runs, even on assertion failure.
     try:
-        session.query(Job).filter(Job.job_type == "install_models").delete()
-        session.commit()
+        r = client.post("/api/runtime/models/install", json={"rel_path": "checkpoints/new.safetensors"})
+
+        assert r.status_code == 409, f"expected 409, got {r.status_code}: {r.text}"
+        detail = r.json()["detail"].lower()
+        assert "already running" in detail or "another install" in detail
     finally:
-        session.close()
+        # Cleanup so the next test in the module-scoped session starts clean.
+        session = app_db.get_session()
+        try:
+            session.query(Job).filter(Job.job_type == "install_models").delete()
+            session.commit()
+        finally:
+            session.close()
