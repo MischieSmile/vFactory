@@ -87,16 +87,16 @@ def get_bootstrap_status() -> Dict[str, Any]:
     # Suggested next action
     if not comfy_up and not stage1_ready:
         next_action = "setup-server"
-        next_hint = "Run setup-server to install ComfyUI + Python deps, then install-models for checkpoints."
+        next_hint = "Run setup-server to install ComfyUI + Python deps, then visit the Models page to install required checkpoints."
     elif missing_s1 or missing_s2 or missing_sc:
-        next_action = "install-models"
-        next_hint = "Run install-models to download required checkpoints and supporting assets."
+        next_action = "doctor"
+        next_hint = "Required model checkpoints are missing — visit the Models page to install them."
     elif not comfy_up:
         next_action = "healthcheck"
         next_hint = "Start ComfyUI (bash install/start.sh) then run doctor to verify."
     elif not stage2_ready:
-        next_action = "install-models"
-        next_hint = "Run install-models to get Stage 2 identity assets."
+        next_action = "doctor"
+        next_hint = "Stage 2 identity assets are missing — visit the Models page to install them."
     else:
         next_action = "doctor"
         next_hint = "Runtime appears ready. Run doctor for a full environment health check."
