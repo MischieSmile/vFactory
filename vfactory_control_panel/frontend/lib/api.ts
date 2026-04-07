@@ -178,6 +178,11 @@ export const api = {
     doctorLatest: () => req<DoctorResult>("/api/system/doctor/latest"),
     runDoctor: () => req<{ job_id: number; status: string }>("/api/system/doctor/run", { method: "POST" }),
     modelsStatus: () => req<ModelStatus>("/api/runtime/models/status"),
+    installModel: (relPath: string) =>
+      req<{ job_id: number; status: string }>("/api/runtime/models/install", {
+        method: "POST",
+        body: JSON.stringify({ rel_path: relPath }),
+      }),
   },
 
   operations: {
