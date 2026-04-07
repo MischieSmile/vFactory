@@ -217,3 +217,43 @@ def test_download_cleans_up_on_failure(monkeypatch, tmp_path):
     part = dest.with_suffix(dest.suffix + ".part")
     assert not dest.exists(), "destination file must not exist after failed download"
     assert not part.exists(), ".part scratch file must be cleaned up"
+
+
+# ── Content-Length cross-check (test 10) ─────────────────────────────
+
+
+def test_download_rejects_content_length_mismatch(monkeypatch, tmp_path):
+    """If the streamed body is shorter than Content-Length, DownloadFailed is raised."""
+    from unittest.mock import patch, MagicMock
+    from app.services import model_install_service as svc
+    from app.services.model_install_service import DownloadFailed
+
+    monkeypatch.setattr(svc, "_models_root", lambda: tmp_path)
+    truncated_payload = b"TRUNCATED" * 10  # 90 bytes
+
+    mock_response = MagicMock()
+    # Claim 1 MB in Content-Length but only yield 90 bytes.
+    mock_response.headers = {"Content-Length": str(1024 * 1024)}
+    mock_response.raise_for_status = MagicMock()
+    mock_response.iter_bytes = MagicMock(return_value=iter([truncated_payload]))
+
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=mock_response)
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+
+    with patch("httpx.stream", return_value=mock_ctx):
+        try:
+            svc.download_one(
+                "checkpoints/truncated.safetensors",
+                "https://huggingface.co/fake/resolve/main/truncated.safetensors",
+            )
+        except DownloadFailed as exc:
+            msg = str(exc).lower()
+            assert "content-length" in msg or "bytes" in msg
+        else:
+            raise AssertionError("expected DownloadFailed for truncated download")
+
+    dest = tmp_path / "checkpoints" / "truncated.safetensors"
+    part = dest.with_suffix(dest.suffix + ".part")
+    assert not dest.exists()
+    assert not part.exists(), ".part should be cleaned up even on mismatch"

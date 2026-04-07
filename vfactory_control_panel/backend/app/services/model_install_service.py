@@ -155,6 +155,7 @@ def _stream_to_tmp(url: str, dest: Path) -> None:
     - follow_redirects=True so HuggingFace /resolve/main/... 302s reach the CDN
     - Timeout(30, read=None) so large files can legitimately take minutes;
       the runner-level job timeout is the outer safety net
+    - Content-Length cross-check to catch silently truncated downloads
     """
     tmp = dest.with_suffix(dest.suffix + ".part")
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -167,11 +168,19 @@ def _stream_to_tmp(url: str, dest: Path) -> None:
             timeout=httpx.Timeout(30.0, read=None),
         ) as response:
             response.raise_for_status()
+            try:
+                expected = int(response.headers.get("Content-Length", "0"))
+            except (TypeError, ValueError):
+                expected = 0
             written = 0
             with open(tmp, "wb") as f:
                 for chunk in response.iter_bytes(chunk_size=1024 * 1024):
                     f.write(chunk)
                     written += len(chunk)
+        if expected and written != expected:
+            raise DownloadFailed(
+                f"downloaded {written} bytes but Content-Length was {expected}"
+            )
         tmp.replace(dest)
     except Exception:
         tmp.unlink(missing_ok=True)
