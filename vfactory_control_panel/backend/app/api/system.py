@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Depends
@@ -5,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..services import system_service, job_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/system", tags=["system"])
 
@@ -50,8 +53,13 @@ def get_doctor_latest(db: Session = Depends(get_db)):
     if job.log_path:
         try:
             raw_output = Path(job.log_path).read_text(encoding="utf-8", errors="replace")
-        except Exception:
-            pass
+        except FileNotFoundError:
+            # Log file was cleaned up or never written; fall through with raw_output=None.
+            logger.warning("Doctor job %d log file missing: %s", job.id, job.log_path)
+        except OSError as exc:
+            # Permission/disk errors — log with traceback so operators can diagnose,
+            # but still return a useful response (found=True, raw_output=None).
+            logger.exception("Failed to read doctor log for job %d at %s: %s", job.id, job.log_path, exc)
 
     sections = system_service.parse_doctor_output(raw_output) if raw_output else []
     return {
