@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     # Set this to the runtime venv's binary, e.g.:
     #   /path/to/vfactory_v0.2.1_release_clean/.venv/bin/vfactory
     vfactory_cmd: str = "vfactory"
+    # Comma-separated list of allowed CORS origins. Defaults to localhost only.
+    # For remote/production deployments, set CORS_ORIGINS in .env explicitly.
+    cors_origins: str = (
+        "http://localhost:3000,http://localhost:3001,http://localhost:3050,"
+        "http://127.0.0.1:3000,http://127.0.0.1:3050"
+    )
 
     model_config = {"env_file": ".env"}
 
@@ -55,6 +61,11 @@ class Settings(BaseSettings):
     @property
     def comfyui_url(self) -> str:
         return f"http://{self.comfyui_host}:{self.comfyui_port}"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Parse comma-separated CORS_ORIGINS into a list, stripping whitespace and empties."""
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
 settings = Settings()

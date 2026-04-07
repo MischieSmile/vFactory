@@ -44,13 +44,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# CORS origins are loaded from settings (CORS_ORIGINS env var, comma-separated).
+# Defaults to localhost-only — set CORS_ORIGINS explicitly for remote deployments.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-API-Key"],
