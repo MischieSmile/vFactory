@@ -115,6 +115,11 @@ def create_and_launch_job(
     return job
 
 
+_LOG_HEAD_BYTES = 20_000
+_LOG_TAIL_BYTES = 28_000
+_LOG_MAX_BYTES = _LOG_HEAD_BYTES + _LOG_TAIL_BYTES  # 48 KB window
+
+
 def get_job_logs(log_path: Optional[str]) -> str:
     if not log_path:
         return "No log path recorded for this job."
@@ -123,9 +128,16 @@ def get_job_logs(log_path: Optional[str]) -> str:
         return "Log file not found (job may be queued or log was cleaned up)."
     try:
         text = p.read_text(errors="replace")
-        # Return last 50 KB to keep response manageable
-        if len(text) > 50_000:
-            return "...[truncated]\n" + text[-50_000:]
+        # Preserve BOTH early output (first _LOG_HEAD_BYTES) and recent output
+        # (last _LOG_TAIL_BYTES) so initial startup errors aren't silently
+        # dropped on long-running jobs. An explicit marker shows how much was omitted.
+        if len(text) > _LOG_MAX_BYTES:
+            omitted = len(text) - _LOG_HEAD_BYTES - _LOG_TAIL_BYTES
+            return (
+                text[:_LOG_HEAD_BYTES]
+                + f"\n\n... [truncated {omitted:,} bytes from middle] ...\n\n"
+                + text[-_LOG_TAIL_BYTES:]
+            )
         return text
     except Exception as exc:
         return f"Could not read log: {exc}"
