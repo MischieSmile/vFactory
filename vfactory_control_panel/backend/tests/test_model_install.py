@@ -184,3 +184,36 @@ def test_download_writes_to_part_then_renames(monkeypatch, tmp_path):
     # .part file must be cleaned up
     part_file = dest.with_suffix(dest.suffix + ".part")
     assert not part_file.exists(), ".part scratch file should be cleaned up"
+
+
+# ── download_one failure cleanup (test 9) ────────────────────────────
+
+
+def test_download_cleans_up_on_failure(monkeypatch, tmp_path):
+    """If httpx.stream raises mid-download, .part is deleted and dest never created."""
+    from unittest.mock import patch, MagicMock
+    import httpx
+    from app.services import model_install_service as svc
+    from app.services.model_install_service import DownloadFailed
+
+    monkeypatch.setattr(svc, "_models_root", lambda: tmp_path)
+
+    # Mock httpx.stream's context manager to raise on __enter__.
+    def raise_on_enter(*args, **kwargs):
+        raise httpx.ConnectError("simulated network failure")
+
+    with patch("httpx.stream", side_effect=raise_on_enter):
+        try:
+            svc.download_one(
+                "checkpoints/fake.safetensors",
+                "https://huggingface.co/fake/resolve/main/fake.safetensors",
+            )
+        except DownloadFailed as exc:
+            assert "network" in str(exc).lower() or "simulated" in str(exc).lower()
+        else:
+            raise AssertionError("expected DownloadFailed")
+
+    dest = tmp_path / "checkpoints" / "fake.safetensors"
+    part = dest.with_suffix(dest.suffix + ".part")
+    assert not dest.exists(), "destination file must not exist after failed download"
+    assert not part.exists(), ".part scratch file must be cleaned up"
