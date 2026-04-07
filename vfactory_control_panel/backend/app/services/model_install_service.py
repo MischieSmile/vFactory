@@ -32,6 +32,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlparse
 
+import httpx
 import yaml
 
 from ..config import settings
@@ -144,13 +145,63 @@ def _build_headers() -> dict:
     return headers
 
 
+def _stream_to_tmp(url: str, dest: Path) -> None:
+    """Stream an HTTPS URL to a .part file next to dest, then atomically rename.
+
+    On any failure the .part file is deleted and the real dest path
+    is left untouched — same invariant as character_service._atomic_write_yaml.
+
+    Uses:
+    - follow_redirects=True so HuggingFace /resolve/main/... 302s reach the CDN
+    - Timeout(30, read=None) so large files can legitimately take minutes;
+      the runner-level job timeout is the outer safety net
+    """
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with httpx.stream(
+            "GET",
+            url,
+            follow_redirects=True,
+            headers=_build_headers(),
+            timeout=httpx.Timeout(30.0, read=None),
+        ) as response:
+            response.raise_for_status()
+            written = 0
+            with open(tmp, "wb") as f:
+                for chunk in response.iter_bytes(chunk_size=1024 * 1024):
+                    f.write(chunk)
+                    written += len(chunk)
+        tmp.replace(dest)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 # ── Public API ───────────────────────────────────────────────────────
 
 
 def download_one(rel_path: str, source_url: str) -> Path:
     """Validate, download, atomically place the file. Return absolute dest path.
 
-    Implementation added in subsequent tasks. For now this is a stub so
-    the module imports cleanly and the exception hierarchy test passes.
+    Raises InvalidPath, InvalidUrl, AlreadyInstalled, or DownloadFailed
+    (the last wraps httpx exceptions with a user-friendly message).
     """
-    raise NotImplementedError("download_one is implemented in later tasks")
+    dest = _resolve_dest(rel_path)
+    _validate_url(source_url)
+
+    if dest.exists():
+        raise AlreadyInstalled(f"destination already exists: {dest}")
+
+    try:
+        _stream_to_tmp(source_url, dest)
+    except httpx.HTTPStatusError as exc:
+        raise DownloadFailed(
+            f"HTTP {exc.response.status_code}: {exc.response.reason_phrase}"
+        ) from exc
+    except httpx.HTTPError as exc:
+        raise DownloadFailed(f"network error: {exc}") from exc
+    except OSError as exc:
+        raise DownloadFailed(f"disk write failed: {exc}") from exc
+
+    return dest

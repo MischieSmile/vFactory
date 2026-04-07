@@ -146,3 +146,41 @@ def test_download_omits_auth_header_when_env_unset(monkeypatch):
     monkeypatch.delenv("HF_TOKEN", raising=False)
     headers = _build_headers()
     assert "Authorization" not in headers
+
+
+# ── download_one happy path (test 8) ─────────────────────────────────
+
+
+def test_download_writes_to_part_then_renames(monkeypatch, tmp_path):
+    """download_one streams to a .part file, then atomically renames to dest.
+
+    Verified by mocking httpx.stream to yield a fixed byte payload.
+    """
+    from unittest.mock import patch, MagicMock
+    from app.services import model_install_service as svc
+
+    monkeypatch.setattr(svc, "_models_root", lambda: tmp_path)
+    payload = b"FAKE-SAFETENSORS-CONTENT-" + b"X" * 1024
+
+    # Mock httpx.stream to return a context manager that yields our payload.
+    mock_response = MagicMock()
+    mock_response.headers = {"Content-Length": str(len(payload))}
+    mock_response.raise_for_status = MagicMock()
+    mock_response.iter_bytes = MagicMock(return_value=iter([payload]))
+
+    mock_ctx = MagicMock()
+    mock_ctx.__enter__ = MagicMock(return_value=mock_response)
+    mock_ctx.__exit__ = MagicMock(return_value=False)
+
+    with patch("httpx.stream", return_value=mock_ctx):
+        dest = svc.download_one(
+            "checkpoints/fake.safetensors",
+            "https://huggingface.co/fake/resolve/main/fake.safetensors",
+        )
+
+    # After successful download:
+    assert dest.exists(), "destination file should exist"
+    assert dest.read_bytes() == payload, "destination content should match payload"
+    # .part file must be cleaned up
+    part_file = dest.with_suffix(dest.suffix + ".part")
+    assert not part_file.exists(), ".part scratch file should be cleaned up"
