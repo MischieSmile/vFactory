@@ -35,6 +35,61 @@ def list_jobs(
     return q.offset(offset).limit(limit).all()
 
 
+def _on_started(jid: int, pid: int) -> None:
+    """Runner callback — stamp a job as 'running' with start time + pid.
+
+    Extracted to module scope (from a closure inside create_and_launch_job)
+    so tests can call it directly. The callback uses no closure state.
+    """
+    try:
+        from ..db import get_session
+        s = get_session()
+        try:
+            j = s.query(Job).filter(Job.id == jid).first()
+            if j:
+                j.status = "running"
+                j.started_at = datetime.datetime.now(datetime.UTC)
+                j.pid = pid
+                s.commit()
+        except Exception:
+            logger.error("Failed to update job %d to running", jid, exc_info=True)
+            s.rollback()
+        finally:
+            s.close()
+    except Exception:
+        logger.error("Failed to get DB session for job %d start callback", jid, exc_info=True)
+
+
+def _on_finished(jid: int, exit_code: int) -> None:
+    """Runner callback — stamp a job as finished/failed with its exit code.
+
+    Does NOT overwrite a manual cancellation: if cancel_job() has already
+    set status='cancelled' before the subprocess actually exited (the
+    common case — cancel updates the DB synchronously, then the runner's
+    proc.wait() returns with a non-zero exit code a moment later), we
+    preserve the 'cancelled' status and only write finished_at/exit_code.
+    """
+    try:
+        from ..db import get_session
+        s = get_session()
+        try:
+            j = s.query(Job).filter(Job.id == jid).first()
+            if j:
+                # Preserve manual cancellation — see docstring.
+                if j.status != "cancelled":
+                    j.status = "finished" if exit_code == 0 else "failed"
+                j.finished_at = datetime.datetime.now(datetime.UTC)
+                j.exit_code = exit_code
+                s.commit()
+        except Exception:
+            logger.error("Failed to update job %d to finished (exit=%d)", jid, exit_code, exc_info=True)
+            s.rollback()
+        finally:
+            s.close()
+    except Exception:
+        logger.error("Failed to get DB session for job %d finish callback", jid, exc_info=True)
+
+
 def create_and_launch_job(
     db: Session,
     job_type: str,
@@ -62,48 +117,8 @@ def create_and_launch_job(
     job.log_path = log_path
     db.commit()
 
-    job_id = job.id
-
-    def _on_started(jid: int, pid: int) -> None:
-        try:
-            from ..db import get_session
-            s = get_session()
-            try:
-                j = s.query(Job).filter(Job.id == jid).first()
-                if j:
-                    j.status = "running"
-                    j.started_at = datetime.datetime.utcnow()
-                    j.pid = pid
-                    s.commit()
-            except Exception:
-                logger.error("Failed to update job %d to running", jid, exc_info=True)
-                s.rollback()
-            finally:
-                s.close()
-        except Exception:
-            logger.error("Failed to get DB session for job %d start callback", jid, exc_info=True)
-
-    def _on_finished(jid: int, exit_code: int) -> None:
-        try:
-            from ..db import get_session
-            s = get_session()
-            try:
-                j = s.query(Job).filter(Job.id == jid).first()
-                if j:
-                    j.status = "finished" if exit_code == 0 else "failed"
-                    j.finished_at = datetime.datetime.utcnow()
-                    j.exit_code = exit_code
-                    s.commit()
-            except Exception:
-                logger.error("Failed to update job %d to finished (exit=%d)", jid, exit_code, exc_info=True)
-                s.rollback()
-            finally:
-                s.close()
-        except Exception:
-            logger.error("Failed to get DB session for job %d finish callback", jid, exc_info=True)
-
     job_runner.launch(
-        job_id=job_id,
+        job_id=job.id,
         command=command,
         log_path=log_path,
         cwd=cwd or str(settings.runtime_path),
@@ -149,7 +164,7 @@ def cancel_job(db: Session, job_id: int) -> bool:
         Job.id == job_id,
         Job.status.in_(["queued", "running"]),
     ).update(
-        {"status": "cancelled", "finished_at": datetime.datetime.utcnow()},
+        {"status": "cancelled", "finished_at": datetime.datetime.now(datetime.UTC)},
         synchronize_session="fetch",
     )
     db.commit()

@@ -21,7 +21,7 @@ class Job(Base):
     character_id = Column(String(128), nullable=True)
     status = Column(String(32), default="queued")
     command = Column(Text, nullable=False)
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
     started_at = Column(DateTime, nullable=True)
     finished_at = Column(DateTime, nullable=True)
     log_path = Column(String(512), nullable=True)
@@ -43,7 +43,7 @@ class Review(Base):
     verdict = Column(String(32), nullable=False)
     notes = Column(Text, nullable=True)
     summary = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
 
 
 class SavedPreset(Base):
@@ -53,7 +53,7 @@ class SavedPreset(Base):
     name = Column(String(128), nullable=False)
     stage = Column(String(32), nullable=False)
     payload_json = Column(Text, nullable=False)
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
 
 
 class SystemSetting(Base):
@@ -61,4 +61,8 @@ class SystemSetting(Base):
 
     key = Column(String(128), primary_key=True)
     value = Column(Text, nullable=True)
-    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.datetime.now(datetime.UTC),
+        onupdate=lambda: datetime.datetime.now(datetime.UTC),
+    )

@@ -280,7 +280,7 @@ class JobRunner:
                 j = s.query(Job).filter(Job.id == job_id).first()
                 if j:
                     j.status = "timeout"
-                    j.finished_at = datetime.datetime.utcnow()
+                    j.finished_at = datetime.datetime.now(datetime.UTC)
                     j.exit_code = exit_code
                     s.commit()
                 else:
@@ -325,7 +325,7 @@ class JobRunner:
             with open(log_file_path, "w", buffering=1) as lf:
                 lf.write(
                     f"[panel] Job {job_id} started at "
-                    f"{datetime.datetime.utcnow().isoformat()}\n"
+                    f"{datetime.datetime.now(datetime.UTC).isoformat()}\n"
                 )
                 lf.write(f"[panel] Command: {' '.join(command)}\n")
                 lf.write(f"[panel] CWD: {cwd}\n")

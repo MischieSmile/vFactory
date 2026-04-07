@@ -1,9 +1,14 @@
-"""Tests for the log truncation fix in job_service.get_job_logs.
+"""Tests for job_service — log truncation and the cancelled/failed race fix.
 
-Covers commit: "fix: preserve early log output with truncation marker"
+Covers commits:
+- "fix: preserve early log output with truncation marker"
+- "fix: replace utcnow deprecations and fix cancelled/failed race"
 """
 from __future__ import annotations
 
+import datetime
+
+from app.models import Job
 from app.services import job_service
 
 
@@ -55,3 +60,47 @@ def test_missing_log_path_returns_friendly_message():
 def test_none_log_path_returns_friendly_message():
     out = job_service.get_job_logs(None)
     assert "No log path recorded" in out
+
+
+# ── Cancelled/failed race ─────────────────────────────────────────────
+
+
+def test_on_finished_does_not_overwrite_cancelled_status(live_db):
+    """A cancelled job must not get clobbered by _on_finished.
+
+    Scenario: user cancels a running job. `cancel_job()` synchronously
+    sets `status="cancelled"` and sends SIGTERM. Moments later the
+    runner's `proc.wait()` returns with a non-zero exit code and fires
+    `_on_finished(jid, exit_code=1)`. Before the fix, that callback
+    unconditionally wrote `status="failed"`, clobbering the cancel.
+    """
+    session = live_db()
+    job = Job(
+        job_type="stage1_discovery",
+        character_id="alice",
+        status="cancelled",
+        command="python3 -c sleep",
+        finished_at=datetime.datetime.now(datetime.UTC),
+    )
+    session.add(job)
+    session.commit()
+    session.refresh(job)
+    job_id = job.id
+    session.close()
+
+    # Simulate the runner firing on_finished AFTER the user cancelled.
+    job_service._on_finished(job_id, exit_code=1)
+
+    # Status must still be 'cancelled', not 'failed'.
+    session = live_db()
+    try:
+        row = session.query(Job).filter(Job.id == job_id).first()
+        assert row is not None
+        assert row.status == "cancelled", (
+            f"expected 'cancelled', got {row.status!r} — the race fix regressed"
+        )
+        # exit_code and finished_at are still updated — only status is
+        # preserved from the cancellation.
+        assert row.exit_code == 1
+    finally:
+        session.close()

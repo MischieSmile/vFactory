@@ -21,37 +21,14 @@ from pathlib import Path
 
 import pytest
 
-# conftest.py handles sys.path for `app` imports.
-from app import db as app_db
+# conftest.py handles sys.path for `app` imports and provides the
+# `live_db` fixture used by the timeout test below.
 from app.config import settings
 from app.jobs.runner import JobRunner
 from app.models import Job
 
 
 # ── Shared fixtures for this module ───────────────────────────────────
-
-
-@pytest.fixture
-def live_db(tmp_path, monkeypatch):
-    """A real file-backed SQLite DB wired into `app.db` globals.
-
-    Unlike the in-memory `db_session` fixture in conftest.py, this
-    fixture uses `app.db.init_db()` so that the runner's internal
-    `get_session()` calls (inside `_resolve_timeout` and
-    `_mark_job_timed_out`) hit the same database. Required for any
-    test that exercises the runner's DB-write paths.
-    """
-    db_file = tmp_path / "test_panel.db"
-    monkeypatch.setattr(settings, "db_path", str(db_file))
-    monkeypatch.setattr(app_db, "engine", None)
-    monkeypatch.setattr(app_db, "SessionLocal", None)
-    app_db.init_db()
-
-    yield app_db.get_session
-
-    # Teardown: dispose the engine so the tmpfile can be removed.
-    if app_db.engine is not None:
-        app_db.engine.dispose()
 
 
 @pytest.fixture

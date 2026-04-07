@@ -30,7 +30,7 @@ def list_active_jobs(db: Session = Depends(get_db)):
     import datetime
     from ..models import Job
 
-    cutoff = datetime.datetime.utcnow() - datetime.timedelta(minutes=5)
+    cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(minutes=5)
     jobs = (
         db.query(Job)
         .filter(
