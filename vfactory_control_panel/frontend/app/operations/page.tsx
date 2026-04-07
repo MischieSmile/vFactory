@@ -181,7 +181,9 @@ function ComfyUIStatusCard({
               {reachable ? (
                 <>
                   <a
-                    href="http://localhost:8188"
+                    // ComfyUI URL is configurable via NEXT_PUBLIC_COMFYUI_URL env var.
+                    // Defaults to http://localhost:8188 for local-dev setups.
+                    href={process.env.NEXT_PUBLIC_COMFYUI_URL ?? "http://localhost:8188"}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
