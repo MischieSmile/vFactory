@@ -440,3 +440,75 @@ def test_install_endpoint_409_when_another_install_running(client, monkeypatch):
             session.commit()
         finally:
             session.close()
+
+
+# ── Endpoint happy path (test 18) ────────────────────────────────────
+
+
+def test_install_endpoint_happy_path_creates_job_row(client, monkeypatch):
+    """POST with a valid, missing, non-research entry → 200 + new Job row.
+
+    Uses a fake launch() so no real subprocess is spawned. Verifies the
+    response shape AND the DB row that the endpoint created.
+    """
+    from app.services import model_service
+    from app.jobs.runner import job_runner
+    from app import db as app_db
+    from app.models import Job
+
+    monkeypatch.setattr(
+        model_service,
+        "get_model_status",
+        lambda: _fake_status([_fake_entry(
+            "checkpoints/happy.safetensors",
+            source_url="https://huggingface.co/fake/resolve/main/happy.safetensors",
+        )]),
+    )
+
+    # Prevent a real subprocess from starting.
+    launched: list = []
+    def fake_launch(**kwargs):
+        launched.append(kwargs)
+    monkeypatch.setattr(job_runner, "launch", fake_launch)
+
+    r = client.post("/api/runtime/models/install", json={"rel_path": "checkpoints/happy.safetensors"})
+
+    # Capture job_id outside the try so the finally can use it
+    body = r.json()
+    job_id = body.get("job_id")  # may be None if request failed
+
+    try:
+        assert r.status_code == 200, f"expected 200, got {r.status_code}: {r.text}"
+        assert "job_id" in body
+        assert "status" in body
+        assert body["status"] in {"queued", "running"}
+
+        # Runner.launch should have been called exactly once with the right args.
+        assert len(launched) == 1
+        call = launched[0]
+        assert call["job_id"] == job_id
+        cmd = call["command"]
+        assert any("model_install_service" in part for part in cmd), f"command should invoke the service module: {cmd}"
+        assert "--rel-path" in cmd
+        assert "checkpoints/happy.safetensors" in cmd
+        assert "--source-url" in cmd
+        assert "https://huggingface.co/fake/resolve/main/happy.safetensors" in cmd
+
+        # DB row should exist in the DB with job_type="install_single_model".
+        session = app_db.get_session()
+        try:
+            row = session.query(Job).filter(Job.id == job_id).first()
+            assert row is not None
+            assert row.job_type == "install_single_model"
+            assert row.status in {"queued", "running"}
+        finally:
+            session.close()
+    finally:
+        # Cleanup — runs even on assertion failure
+        if job_id is not None:
+            session = app_db.get_session()
+            try:
+                session.query(Job).filter(Job.id == job_id).delete()
+                session.commit()
+            finally:
+                session.close()

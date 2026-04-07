@@ -1,4 +1,6 @@
 """Runtime root inspection and config read/write API."""
+import sys
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
@@ -6,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..models import Job
-from ..services import config_service, model_service
+from ..services import config_service, job_service, model_service
 
 router = APIRouter(prefix="/api/runtime", tags=["runtime"])
 
@@ -144,5 +146,25 @@ def install_model(body: ModelInstallRequest, db: Session = Depends(get_db)):
             detail=f"Another install job is already running (job #{running_install.id})",
         )
 
-    # 6. Launch job (next task).
-    raise HTTPException(status_code=501, detail="Not implemented yet")
+    # 6. Build the subprocess command and launch via the job runner.
+    #
+    # Using sys.executable ensures the subprocess uses the same Python
+    # interpreter as the backend (i.e. the runtime venv), so the `app.`
+    # imports resolve correctly.
+    command = [
+        sys.executable,
+        "-m",
+        "app.services.model_install_service",
+        "--rel-path",
+        rel_path,
+        "--source-url",
+        source_url,
+    ]
+
+    job = job_service.create_and_launch_job(
+        db=db,
+        job_type="install_single_model",
+        character_id=None,
+        command=command,
+    )
+    return {"job_id": job.id, "status": job.status}
