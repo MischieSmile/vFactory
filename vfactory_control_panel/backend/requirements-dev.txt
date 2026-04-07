@@ -1,0 +1,6 @@
+# Development-only dependencies. Do NOT install these in production.
+# Install with:
+#   .venv/bin/python -m pip install -r requirements-dev.txt
+
+pytest==9.0.2
+alembic==1.18.4
