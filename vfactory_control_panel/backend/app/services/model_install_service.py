@@ -30,6 +30,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import yaml
+
+from ..config import settings
+
 
 # ── Exceptions ───────────────────────────────────────────────────────
 
@@ -52,6 +56,59 @@ class DownloadFailed(ModelInstallError):
 
 class AlreadyInstalled(ModelInstallError):
     """Destination path already exists on disk (treated as success in main)."""
+
+
+# ── Internal helpers ─────────────────────────────────────────────────
+
+
+def _models_root() -> Path:
+    """Return the absolute path to the configured models directory.
+
+    Reads `global.yaml` via the same code path that `model_service.py`
+    uses so the two stay in sync. Falls back to `<runtime>/models` if
+    the config is missing or unreadable.
+    """
+    try:
+        config_file = settings.configs_path / "global.yaml"
+        if config_file.exists():
+            with open(config_file) as f:
+                gcfg = yaml.safe_load(f) or {}
+            models_rel = (gcfg.get("paths") or {}).get("models_dir", "models")
+        else:
+            models_rel = "models"
+    except Exception:
+        models_rel = "models"
+    return (settings.runtime_path / models_rel).resolve()
+
+
+def _resolve_dest(rel_path: str) -> Path:
+    """Validate rel_path and return the absolute destination inside models_root.
+
+    Raises InvalidPath for:
+    - empty / whitespace-only input
+    - absolute paths
+    - paths that escape the models directory after resolution
+      (either via `..` traversal or via symlink)
+    """
+    if not rel_path or not rel_path.strip():
+        raise InvalidPath("rel_path must not be empty")
+
+    raw = Path(rel_path)
+    if raw.is_absolute():
+        raise InvalidPath(f"rel_path must be relative, got absolute path {rel_path!r}")
+
+    root = _models_root()
+    candidate = (root / raw).resolve()
+
+    # Verify candidate is inside root. relative_to raises ValueError if not.
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        raise InvalidPath(
+            f"rel_path {rel_path!r} resolves outside models directory {root}"
+        )
+
+    return candidate
 
 
 # ── Public API ───────────────────────────────────────────────────────
