@@ -90,3 +90,38 @@ def test_resolve_dest_happy(monkeypatch, tmp_path):
     dest.relative_to(tmp_path)  # raises ValueError if not a child
     assert dest.name == "foo.safetensors"
     assert dest.parent.name == "checkpoints"
+
+
+# ── _validate_url (tests 5-7) ────────────────────────────────────────
+
+
+def test_validate_url_rejects_http():
+    """Plain http:// is rejected (would leak credentials / MITM risk)."""
+    from app.services.model_install_service import _validate_url, InvalidUrl
+
+    try:
+        _validate_url("http://evil.example.com/foo.safetensors")
+    except InvalidUrl as exc:
+        assert "https" in str(exc).lower()
+    else:
+        raise AssertionError("expected InvalidUrl for http://")
+
+
+def test_validate_url_rejects_file_scheme():
+    """file:// is rejected (would expose arbitrary local files)."""
+    from app.services.model_install_service import _validate_url, InvalidUrl
+
+    for bad in ("file:///etc/passwd", "javascript:alert(1)", "data:text/plain,x", ""):
+        try:
+            _validate_url(bad)
+        except InvalidUrl:
+            pass
+        else:
+            raise AssertionError(f"expected InvalidUrl for {bad!r}")
+
+
+def test_validate_url_accepts_https():
+    """A normal https:// HuggingFace URL passes without error."""
+    from app.services.model_install_service import _validate_url
+
+    _validate_url("https://huggingface.co/SG161222/RealVisXL_V5.0/resolve/main/RealVisXL_V5.0_fp16.safetensors")

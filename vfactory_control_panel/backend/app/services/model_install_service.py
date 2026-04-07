@@ -29,6 +29,7 @@ character_service._atomic_write_yaml).
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import urlparse
 
 import yaml
 
@@ -109,6 +110,22 @@ def _resolve_dest(rel_path: str) -> Path:
         )
 
     return candidate
+
+
+def _validate_url(url: str) -> None:
+    """Raise InvalidUrl unless `url` is a well-formed https:// URL."""
+    if not url:
+        raise InvalidUrl("source_url must not be empty")
+    try:
+        parsed = urlparse(url)
+    except ValueError as exc:
+        raise InvalidUrl(f"source_url is not a valid URL: {exc}")
+    if parsed.scheme != "https":
+        raise InvalidUrl(
+            f"source_url must use https:// scheme, got {parsed.scheme!r}"
+        )
+    if not parsed.netloc:
+        raise InvalidUrl(f"source_url has no hostname: {url!r}")
 
 
 # ── Public API ───────────────────────────────────────────────────────
