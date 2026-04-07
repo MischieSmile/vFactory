@@ -28,6 +28,7 @@ character_service._atomic_write_yaml).
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -126,6 +127,21 @@ def _validate_url(url: str) -> None:
         )
     if not parsed.netloc:
         raise InvalidUrl(f"source_url has no hostname: {url!r}")
+
+
+def _build_headers() -> dict:
+    """Return the HTTP headers dict for download requests.
+
+    Attaches an `Authorization: Bearer <HF_TOKEN>` header when the
+    `HF_TOKEN` env var is set (standard HuggingFace auth convention).
+    Returns an empty dict otherwise so downloads of public assets work
+    without any credential setup.
+    """
+    headers: dict[str, str] = {}
+    token = os.environ.get("HF_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
 
 
 # ── Public API ───────────────────────────────────────────────────────

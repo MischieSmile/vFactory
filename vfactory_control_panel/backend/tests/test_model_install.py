@@ -125,3 +125,24 @@ def test_validate_url_accepts_https():
     from app.services.model_install_service import _validate_url
 
     _validate_url("https://huggingface.co/SG161222/RealVisXL_V5.0/resolve/main/RealVisXL_V5.0_fp16.safetensors")
+
+
+# ── _build_headers (tests 11-12 per spec) ────────────────────────────
+
+
+def test_download_attaches_hf_token_when_env_set(monkeypatch):
+    """HF_TOKEN env var, when set, becomes an Authorization: Bearer header."""
+    from app.services.model_install_service import _build_headers
+
+    monkeypatch.setenv("HF_TOKEN", "hf_test_abc123")
+    headers = _build_headers()
+    assert headers.get("Authorization") == "Bearer hf_test_abc123"
+
+
+def test_download_omits_auth_header_when_env_unset(monkeypatch):
+    """With HF_TOKEN unset, the headers dict has no Authorization key."""
+    from app.services.model_install_service import _build_headers
+
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    headers = _build_headers()
+    assert "Authorization" not in headers
