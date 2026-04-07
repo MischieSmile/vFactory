@@ -63,15 +63,6 @@ _ACTIONS = {
         "group": "comfyui",
         "warning": None,
     },
-    "install-models": {
-        "job_type": "install_models",
-        "label": "Install models",
-        "description": "Download required checkpoints and supporting assets (~10+ GB)",
-        "kind": "script",
-        "script": "install/install_models.sh",
-        "group": "install",
-        "warning": "Downloads large files. Ensure sufficient disk space.",
-    },
     "install-python": {
         "job_type": "install_python",
         "label": "Install Python deps",
@@ -89,15 +80,6 @@ _ACTIONS = {
         "script": "install/install_comfyui.sh",
         "group": "install",
         "warning": "Modifies ComfyUI installation. Ensure ComfyUI is stopped first.",
-    },
-    "install-stylegan3": {
-        "job_type": "install_stylegan3",
-        "label": "Install StyleGAN3",
-        "description": "Download StyleGAN3 weights and inference script (research backend)",
-        "kind": "script",
-        "script": "install/install_stylegan3.sh",
-        "group": "install",
-        "warning": None,
     },
     "setup-server": {
         "job_type": "setup_server",
