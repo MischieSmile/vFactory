@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     job_timeout_verify_comfy_assets: int = 5 * 60         # 5 min
     job_timeout_install_models: int = 6 * 60 * 60         # 6 h ceiling
     job_timeout_install_python: int = 30 * 60             # 30 min
+    job_timeout_install_single_model: int = 2 * 60 * 60   # 2 h — matches install_python scale
     job_timeout_install_comfyui: int = 6 * 60 * 60        # 6 h ceiling
     job_timeout_install_stylegan3: int = 6 * 60 * 60      # 6 h ceiling
     job_timeout_setup_server: int = 6 * 60 * 60           # 6 h ceiling
