@@ -14,6 +14,22 @@ _SAFE_EDIT_FIELDS = {"description", "checkpoint", "trigger_token"}
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 
+def _atomic_write_yaml(path: Path, data: Any) -> None:
+    """Atomically dump YAML data to `path` via a sibling tmp file + rename.
+
+    Prevents partial writes: if the process crashes mid-dump, the original
+    file is untouched. The tmp file is cleaned up on failure.
+    """
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            yaml.dump(data, f, default_flow_style=False, allow_unicode=True)
+        tmp.replace(path)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 # ── URL helpers ───────────────────────────────────────────────────────
 
 def path_to_url(full_path: str) -> str:
@@ -179,8 +195,9 @@ def update_character(char_id: str, updates: Dict[str, Any]) -> Optional[Dict[str
     for key, value in updates.items():
         if key in _SAFE_EDIT_FIELDS:
             cfg[key] = value
-    with open(config_path, "w") as f:
-        yaml.dump(cfg, f, default_flow_style=False, allow_unicode=True)
+    # Atomic write — see _atomic_write_yaml(). Protects against partial writes
+    # that could corrupt character.yaml on crash / disk full / SIGKILL.
+    _atomic_write_yaml(config_path, cfg)
     return get_character(char_id)
 
 
@@ -233,14 +250,13 @@ def select_master_face(char_id: str, filename: str) -> tuple[bool, str]:
     dest = master_dir / filename
     shutil.copy2(source, dest)
 
-    # Update character config
+    # Update character config — atomic to protect against partial writes.
     try:
         with open(config_path) as f:
             cfg = yaml.safe_load(f) or {}
         cfg["master_face"] = filename
         cfg["pipeline_state"] = "master_selected"
-        with open(config_path, "w") as f:
-            yaml.dump(cfg, f, default_flow_style=False, allow_unicode=True)
+        _atomic_write_yaml(config_path, cfg)
     except Exception as exc:
         return False, f"Failed to update config: {exc}"
 
