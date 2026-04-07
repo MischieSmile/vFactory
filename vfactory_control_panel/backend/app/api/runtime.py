@@ -1,8 +1,11 @@
 """Runtime root inspection and config read/write API."""
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
+from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..db import get_db
+from ..models import Job
 from ..services import config_service, model_service
 
 router = APIRouter(prefix="/api/runtime", tags=["runtime"])
@@ -87,7 +90,7 @@ class ModelInstallRequest(BaseModel):
 
 
 @router.post("/models/install")
-def install_model(body: ModelInstallRequest):
+def install_model(body: ModelInstallRequest, db: Session = Depends(get_db)):
     """Download a single configured model via its source_url.
 
     Looks up the target in `model_service.get_model_status()`, rejects
@@ -129,6 +132,17 @@ def install_model(body: ModelInstallRequest):
             detail="Research models must be installed via the StyleGAN3 bulk button",
         )
 
-    # 5. Concurrency guard (next task).
-    # 6. Launch job (task after that).
+    # 5. Concurrency guard: reject if any install-class job is already in flight.
+    running_install = (
+        db.query(Job)
+        .filter(Job.job_type.in_(INSTALL_JOB_TYPES), Job.status.in_(["queued", "running"]))
+        .first()
+    )
+    if running_install is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Another install job is already running (job #{running_install.id})",
+        )
+
+    # 6. Launch job (next task).
     raise HTTPException(status_code=501, detail="Not implemented yet")

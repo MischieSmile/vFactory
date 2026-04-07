@@ -393,3 +393,48 @@ def test_install_endpoint_400_when_research_priority(client, monkeypatch):
 
     assert r.status_code == 400, f"expected 400, got {r.status_code}: {r.text}"
     assert "research" in r.json()["detail"].lower() or "stylegan" in r.json()["detail"].lower()
+
+
+# ── Endpoint concurrency guard (test 17) ─────────────────────────────
+
+
+def test_install_endpoint_409_when_another_install_running(client, monkeypatch):
+    """With a running install_models job in the DB → 409 on new install request."""
+    import datetime
+    from app.services import model_service
+    from app import db as app_db
+    from app.models import Job
+
+    monkeypatch.setattr(
+        model_service,
+        "get_model_status",
+        lambda: _fake_status([_fake_entry("checkpoints/new.safetensors")]),
+    )
+
+    # Insert an in-flight install_models job row so the guard fires.
+    session = app_db.get_session()
+    try:
+        session.add(Job(
+            job_type="install_models",
+            character_id=None,
+            status="running",
+            command="bash install/install_models.sh",
+            started_at=datetime.datetime.now(datetime.UTC),
+        ))
+        session.commit()
+    finally:
+        session.close()
+
+    r = client.post("/api/runtime/models/install", json={"rel_path": "checkpoints/new.safetensors"})
+
+    assert r.status_code == 409, f"expected 409, got {r.status_code}: {r.text}"
+    detail = r.json()["detail"].lower()
+    assert "already running" in detail or "another install" in detail
+
+    # Cleanup so the next test in the module-scoped session starts clean.
+    session = app_db.get_session()
+    try:
+        session.query(Job).filter(Job.job_type == "install_models").delete()
+        session.commit()
+    finally:
+        session.close()
