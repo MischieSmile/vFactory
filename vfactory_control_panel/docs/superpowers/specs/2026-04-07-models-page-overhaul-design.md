@@ -63,7 +63,7 @@ Implementation approach: **Approach 3** — split the backend download logic int
 
 ## Architecture
 
-Five moving parts, three of which already exist:
+Eleven touchpoints total. Five pre-existing pieces are reused as-is; six are new or modified:
 
 ### Reused as-is (no changes)
 1. **`GET /api/runtime/models/status`** — source of truth for what's configured and what's installed
@@ -179,7 +179,7 @@ Single file, file-local subcomponents. Mirrors the convention in `operations/pag
 
 // ── file-local subcomponents ─────────
   <FilterPills>               controlled pill bar: All / Required / Optional / Research / Missing only / Installed only
-  <InstallAllButton>          primary bulk — operations.runAction("install-models")
+  <InstallAllButton>          primary bulk — operations.runAction("install-models"); label reads "Install N missing" where N is the currently-filtered missing count
   <StyleGAN3Button>           conditional secondary bulk — operations.runAction("install-stylegan3")
   <ModelRow>                  extended with actions column + per-row install button states
   <ActiveInstallPanel>        wraps LogViewer; mirror of operations-page ActiveJobPanel
