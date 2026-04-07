@@ -70,6 +70,24 @@ class Settings(BaseSettings):
     # Fallback timeout (seconds) for any job_type not explicitly listed.
     job_timeout_default: int = 60 * 60                    # 1 h
 
+    # ── HTTP Basic auth ───────────────────────────────────────────────
+    #
+    # When PANEL_USERNAME is set (non-empty), every /api/* route requires
+    # HTTP Basic credentials matching PANEL_USERNAME / PANEL_PASSWORD.
+    # Leave unset for local dev — auth is skipped entirely in that case.
+    #
+    # Basic auth over plain HTTP leaks credentials on the wire: only
+    # safe over localhost or an SSH tunnel. Do NOT expose this panel
+    # on untrusted networks without HTTPS.
+    panel_username: Optional[str] = None
+    panel_password: Optional[str] = None
+
+    # Host interface to bind the backend to. Default 127.0.0.1 so the
+    # panel is unreachable from the network unless explicitly opened up.
+    # Set to 0.0.0.0 to expose on LAN — only do this with PANEL_USERNAME
+    # set, and ideally behind HTTPS.
+    panel_bind_host: str = "127.0.0.1"
+
     model_config = {"env_file": ".env"}
 
     def model_post_init(self, __context) -> None:
