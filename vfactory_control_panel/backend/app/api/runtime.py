@@ -1,9 +1,13 @@
 """Runtime root inspection and config read/write API."""
-from fastapi import APIRouter, HTTPException
+import sys
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
+from sqlalchemy.orm import Session
 
 from ..config import settings
-from ..services import config_service, model_service
+from ..db import get_db
+from ..models import Job
+from ..services import config_service, job_service, model_service
 
 router = APIRouter(prefix="/api/runtime", tags=["runtime"])
 
@@ -74,3 +78,61 @@ def write_config(name: str, body: ConfigWriteRequest):
     if not ok:
         raise HTTPException(status_code=400, detail=err)
     return {"success": True, "name": name}
+
+
+# ── Single-model install endpoint ────────────────────────────────────
+
+
+INSTALL_JOB_TYPES = {"install_models", "install_stylegan3", "install_single_model"}
+
+
+class ModelInstallRequest(BaseModel):
+    rel_path: str
+
+
+@router.post("/models/install")
+def install_model(body: ModelInstallRequest, db: Session = Depends(get_db)):
+    """Download a single configured model via its source_url.
+
+    Looks up the target in `model_service.get_model_status()`, rejects
+    on missing/already-installed/no-url/research priority, rejects 409
+    if another install job is already in flight, and finally launches
+    `model_install_service` as a tracked subprocess via the job runner.
+    """
+    rel_path = (body.rel_path or "").strip()
+
+    # 1. Must correspond to a configured entry.
+    status = model_service.get_model_status()
+    entries = status.get("entries", [])
+    entry = next((e for e in entries if e.get("rel_path") == rel_path), None)
+    if entry is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Model {rel_path!r} is not in the configured model list",
+        )
+
+    # 2. Reject if already installed.
+    if entry.get("installed"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Model {rel_path!r} is already installed",
+        )
+
+    # 3. Reject if no source_url configured.
+    source_url = (entry.get("source_url") or "").strip()
+    if not source_url:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Model {rel_path!r} has no source_url — install manually",
+        )
+
+    # 4. Reject research priority (StyleGAN3, etc.) — use bulk button instead.
+    if entry.get("priority") == "research":
+        raise HTTPException(
+            status_code=400,
+            detail="Research models must be installed via the StyleGAN3 bulk button",
+        )
+
+    # 5. Concurrency guard (next task).
+    # 6. Launch job (task after that).
+    raise HTTPException(status_code=501, detail="Not implemented yet")

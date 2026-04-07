@@ -257,3 +257,139 @@ def test_download_rejects_content_length_mismatch(monkeypatch, tmp_path):
     part = dest.with_suffix(dest.suffix + ".part")
     assert not dest.exists()
     assert not part.exists(), ".part should be cleaned up even on mismatch"
+
+
+# ── Endpoint tests — shared fixture ──────────────────────────────────
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+# Constants used across endpoint tests — the shape is the subset of
+# ModelEntry fields that the endpoint actually reads from get_model_status.
+def _fake_status(entries: list[dict]) -> dict:
+    return {
+        "models_dir": "/tmp/fake_models",
+        "models_dir_exists": True,
+        "total": len(entries),
+        "installed": sum(1 for e in entries if e["installed"]),
+        "missing": sum(1 for e in entries if not e["installed"]),
+        "entries": entries,
+    }
+
+
+def _fake_entry(
+    rel_path: str,
+    *,
+    installed: bool = False,
+    source_url: str = "https://huggingface.co/fake/resolve/main/fake.safetensors",
+    priority: str = "required_stage1",
+    name: str = None,
+    category: str = "checkpoint",
+) -> dict:
+    return {
+        "name": name or rel_path.split("/")[-1],
+        "category": category,
+        "rel_path": rel_path,
+        "installed": installed,
+        "size_mb": None,
+        "roles": [],
+        "tags": [],
+        "source_url": source_url,
+        "note": "",
+        "priority": priority,
+    }
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    """Module-scoped TestClient backed by isolated tmp dirs.
+
+    Mirrors the pattern in test_auth.py — the FastAPI `app` is a
+    module-level singleton, so we build one TestClient for the whole
+    module and per-test monkeypatches of model_service.get_model_status
+    / job_runner.launch / etc. still work because those lookups happen
+    at request time.
+    """
+    from app import db as app_db
+    from app.config import settings
+
+    tmp = tmp_path_factory.mktemp("model_install_test")
+    chars_dir = tmp / "characters"
+    chars_dir.mkdir()
+    logs_dir = tmp / "logs"
+    logs_dir.mkdir()
+    db_file = tmp / "panel.db"
+
+    mp = pytest.MonkeyPatch()
+    mp.setattr(settings, "db_path", str(db_file))
+    mp.setattr(settings, "characters_dir", str(chars_dir))
+    mp.setattr(settings, "panel_logs_dir", str(logs_dir))
+    mp.setattr(app_db, "engine", None)
+    mp.setattr(app_db, "SessionLocal", None)
+
+    from app.main import app
+
+    with TestClient(app) as c:
+        yield c
+
+    mp.undo()
+
+
+# ── Endpoint validation tests (13-16) ────────────────────────────────
+
+
+def test_install_endpoint_404_on_unknown_rel_path(client, monkeypatch):
+    """POST with a rel_path not in the configured model list → 404."""
+    from app.services import model_service
+    monkeypatch.setattr(model_service, "get_model_status", lambda: _fake_status([]))
+
+    r = client.post("/api/runtime/models/install", json={"rel_path": "checkpoints/does-not-exist.safetensors"})
+
+    assert r.status_code == 404, f"expected 404, got {r.status_code}: {r.text}"
+    assert "not in the configured" in r.json()["detail"].lower() or "not found" in r.json()["detail"].lower()
+
+
+def test_install_endpoint_409_when_already_installed(client, monkeypatch):
+    """POST when the entry is already marked installed → 409."""
+    from app.services import model_service
+    monkeypatch.setattr(
+        model_service,
+        "get_model_status",
+        lambda: _fake_status([_fake_entry("checkpoints/already.safetensors", installed=True)]),
+    )
+
+    r = client.post("/api/runtime/models/install", json={"rel_path": "checkpoints/already.safetensors"})
+
+    assert r.status_code == 409, f"expected 409, got {r.status_code}: {r.text}"
+    assert "already installed" in r.json()["detail"].lower()
+
+
+def test_install_endpoint_400_when_no_source_url(client, monkeypatch):
+    """POST when the entry has no source_url → 400."""
+    from app.services import model_service
+    monkeypatch.setattr(
+        model_service,
+        "get_model_status",
+        lambda: _fake_status([_fake_entry("checkpoints/no-url.safetensors", source_url="")]),
+    )
+
+    r = client.post("/api/runtime/models/install", json={"rel_path": "checkpoints/no-url.safetensors"})
+
+    assert r.status_code == 400, f"expected 400, got {r.status_code}: {r.text}"
+    assert "source_url" in r.json()["detail"].lower()
+
+
+def test_install_endpoint_400_when_research_priority(client, monkeypatch):
+    """POST for a research-priority entry (e.g. StyleGAN3) → 400."""
+    from app.services import model_service
+    monkeypatch.setattr(
+        model_service,
+        "get_model_status",
+        lambda: _fake_status([_fake_entry("stylegan3/weights.pkl", priority="research")]),
+    )
+
+    r = client.post("/api/runtime/models/install", json={"rel_path": "stylegan3/weights.pkl"})
+
+    assert r.status_code == 400, f"expected 400, got {r.status_code}: {r.text}"
+    assert "research" in r.json()["detail"].lower() or "stylegan" in r.json()["detail"].lower()
