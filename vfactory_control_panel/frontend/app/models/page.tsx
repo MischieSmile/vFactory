@@ -381,7 +381,7 @@ export default function ModelsPage() {
     } catch (e) {
       toast.error(`Failed to load models status: ${e}`);
     }
-  }, [toast]);
+  }, []);
 
   // Detect any in-flight install job on mount (page-mount recovery)
   const detectActiveInstall = useCallback(async () => {
@@ -485,7 +485,7 @@ export default function ModelsPage() {
     setActiveJobType(null);
     setPerRowInstalling(new Set());
     loadStatus();
-  }, [loadStatus, toast]);
+  }, [loadStatus]);
 
   return (
     <div className="space-y-6">
