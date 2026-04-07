@@ -1,13 +1,9 @@
 """Runtime root inspection and config read/write API."""
-import sys
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, field_validator
-from sqlalchemy.orm import Session
 
 from ..config import settings
-from ..db import get_db
-from ..models import Job
-from ..services import config_service, job_service, model_service
+from ..services import config_service, model_service
 
 router = APIRouter(prefix="/api/runtime", tags=["runtime"])
 
@@ -91,7 +87,7 @@ class ModelInstallRequest(BaseModel):
 
 
 @router.post("/models/install")
-def install_model(body: ModelInstallRequest, db: Session = Depends(get_db)):
+def install_model(body: ModelInstallRequest):
     """Download a single configured model via its source_url.
 
     Looks up the target in `model_service.get_model_status()`, rejects
