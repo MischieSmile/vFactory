@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { JobStatus, ReviewVerdict } from "@/lib/types";
-import { CheckCircle, Loader2, XCircle, Clock, Ban, Circle } from "lucide-react";
+import { CheckCircle, Loader2, XCircle, Clock, Ban, Circle, AlarmClockOff } from "lucide-react";
 
 const JOB_STATUS_CONFIG: Record<string, { style: string; icon?: React.ComponentType<{ className?: string }> }> = {
   queued:    { style: "border-zinc-600/40 bg-zinc-800/50 text-zinc-300", icon: Clock },
@@ -8,6 +8,10 @@ const JOB_STATUS_CONFIG: Record<string, { style: string; icon?: React.ComponentT
   finished:  { style: "border-emerald-500/40 bg-emerald-950/50 text-emerald-300", icon: CheckCircle },
   failed:    { style: "border-red-500/40 bg-red-950/50 text-red-300", icon: XCircle },
   cancelled: { style: "border-amber-500/40 bg-amber-950/50 text-amber-300", icon: Ban },
+  // Timeout: distinct from cancelled (user action) and failed (process
+  // crash) — the runner killed the process because it exceeded its
+  // configured timeout. Orange to distinguish from amber "cancelled".
+  timeout:   { style: "border-orange-500/40 bg-orange-950/50 text-orange-300", icon: AlarmClockOff },
 };
 
 const REVIEW_STYLES: Record<string, string> = {

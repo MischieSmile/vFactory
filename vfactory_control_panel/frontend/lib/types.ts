@@ -1,4 +1,4 @@
-export type JobStatus = "queued" | "running" | "finished" | "failed" | "cancelled";
+export type JobStatus = "queued" | "running" | "finished" | "failed" | "cancelled" | "timeout";
 export type ReviewVerdict = "promote" | "keep_testing" | "reject" | "blocked" | "pending";
 
 export interface ArtifactImage {
