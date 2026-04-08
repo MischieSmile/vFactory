@@ -127,7 +127,7 @@ def get_character(char_id: str) -> Optional[Dict[str, Any]]:
             "dataset_expansion": _dir_info(char_path / "generated" / "dataset_expansion"),
             "refs": _dir_info(char_path / "refs"),
             "review": _dir_info(char_path / "review"),
-            "exported": _dir_info(char_path / "exported"),
+            "exported": _dir_info(char_path / "dataset"),
         },
     }
 
@@ -362,7 +362,7 @@ def list_artifacts_enriched(char_id: str, stage: str) -> List[Dict[str, str]]:
         "stage3": char_path / "generated" / "dataset_expansion",
         "refs": char_path / "refs",
         "master_face": char_path / "refs" / "master_face",
-        "exported": char_path / "exported" / "train",
+        "exported": char_path / "dataset",
     }
     base = stage_map.get(stage)
     if not base or not base.exists():

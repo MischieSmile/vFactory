@@ -146,11 +146,24 @@ def _write_contact_sheet(images: list[Path], dest: Path, cols: int = 4) -> Path 
 # vfactory.core._helpers (imported at the top of this module).
 
 def _compose_stage_prompt(char: dict, stage_cfg: dict) -> str:
+    # IMPORTANT: Stage 2 (identity pack) must NOT include identity tokens
+    # (char.description, char.positive_prompt_base) in the positive prompt.
+    #
+    # Identity must come exclusively from the face reference image. Including
+    # identity tokens causes InstantID's ApplyInstantID node to rewrite the
+    # conditioning with text-derived identity features, which then fight the
+    # face reference when the two disagree. Reference: P3.O5 (2026-04-07
+    # eval_middle_man) — description's "Black man" token in positive_prompt_base
+    # caused InstantID three-quarter angles to produce a Black man while
+    # IPAdapter angles produced the (wrong-gender) woman from the master face,
+    # yielding a dataset-poisoning identity pack with two visibly different
+    # humans.
+    #
+    # The previous version explicitly repeated char.description AND
+    # char.positive_prompt_base "to anchor identity against adapter drift" —
+    # that comment was wrong; the repeat is precisely what caused the drift.
     parts = [
         _pick_prompt_value(stage_cfg.get("capture_styles")),
-        char.get("description", ""),
-        # Repeat key identity features to anchor them against adapter drift
-        char.get("positive_prompt_base", ""),
     ]
     parts.extend(_as_prompt_list(stage_cfg.get("prompt_tags")))
     return _join_prompt_parts(parts)
@@ -403,8 +416,21 @@ def _identity_pack_similarity_threshold(angle_name: str) -> float:
     )
 
 
-def _identity_stage_prompt_constraints() -> str:
-    return _join_prompt_parts([
+def _description_mentions_glasses(char: dict) -> bool:
+    """Return True if the character description or positive_prompt_base
+    mentions eyewear. Used by Stage 2 to conditionally include the
+    'same glasses' directive only for characters that actually have them.
+    See P3.O8 (2026-04-08) for the spontaneous-glasses-on-older-faces bug.
+    """
+    source = " ".join(
+        str(char.get(field) or "")
+        for field in ("description", "positive_prompt_base")
+    ).lower()
+    return any(tok in source for tok in ("glasses", "spectacles", "eyeglasses", "eyewear"))
+
+
+def _identity_stage_prompt_constraints(char: dict) -> str:
+    parts = [
         "unretouched photograph",
         "documentary portrait",
         "same person as reference",
@@ -418,12 +444,19 @@ def _identity_stage_prompt_constraints() -> str:
         "no face touching",
         "no occlusion of glasses or jawline",
         "neutral expression or very slight expression only",
-        "consistent tied-back hair",
-        "same glasses",
+    ]
+    # Only assert "same glasses" when the character has glasses. Hardcoding
+    # it for every character caused older portraits to gain glasses
+    # spontaneously because SDXL's training distribution for older faces
+    # heavily features glasses (P3.O8 — 2026-04-08).
+    if _description_mentions_glasses(char):
+        parts.append("same glasses")
+    parts.extend([
         "consistent framing",
         "available light",
         "mixed ambient",
     ])
+    return _join_prompt_parts(parts)
 
 
 def _identity_stage_negative_prompt_constraints() -> str:
@@ -1571,7 +1604,20 @@ def _validated_identity_refs(ref_paths: list[Path], min_face_visibility: float =
     reports: list[dict] = []
     valid_refs: list[Path] = []
     for ref_path in ref_paths:
-        report = _validate_reference_image(ref_path, min_face_visibility=min_face_visibility)
+        # Per-angle threshold from filename stem. Identity pack refs are saved as
+        # refs/identity_pack/{angle_name}.png so the stem encodes the angle. Master
+        # face files have no angle name in their stem and fall through to the
+        # strict default. Mirrors the per-angle logic in _validated_blender_refs.
+        stem = ref_path.stem
+        if stem in PROFILE_ANGLES:
+            effective_min = PROFILE_FACE_VIS_THRESHOLD
+        elif stem in {"left_three_quarter", "right_three_quarter"}:
+            effective_min = min(THREE_QUARTER_FACE_VIS_THRESHOLD, min_face_visibility)
+        elif stem in {"chin_up", "chin_down"}:
+            effective_min = min(CHIN_FACE_VIS_THRESHOLD, min_face_visibility)
+        else:
+            effective_min = min_face_visibility
+        report = _validate_reference_image(ref_path, min_face_visibility=effective_min)
         report["path"] = ref_path
         reports.append(report)
         if report["valid"]:
@@ -1824,7 +1870,8 @@ def run_identity_pack(char_id: str) -> None:
             "sampler": gen_cfg.get("sampler", defaults.get("sampler", "euler")),
             "scheduler": gen_cfg.get("scheduler", defaults.get("scheduler", "normal")),
             "positive_prompt": _join_prompt_parts([
-                _identity_stage_prompt_constraints(),
+                _identity_stage_prompt_constraints(char),
+                char.get("hairstyle_lock_positive", ""),
                 _identity_stage_pose_prompt(angle_name),
                 _identity_family_prompt_guidance(angle_family),
                 _compose_stage_prompt(char, gen_cfg),
@@ -1832,6 +1879,7 @@ def run_identity_pack(char_id: str) -> None:
                 gen_cfg.get("structural_guidance_prompt", ""),
             ]),
             "negative_prompt": _join_prompt_parts([
+                char.get("hairstyle_lock_negative", ""),
                 _compose_stage_negative_prompt(char, gen_cfg),
                 _identity_stage_negative_prompt_constraints(),
                 _identity_stage_pose_negative_prompt(angle_name),
@@ -2396,13 +2444,15 @@ def run_identity_pack_compare(
                 "sampler": "euler",
                 "scheduler": "simple" if is_flux_backend else gen_cfg.get("scheduler", defaults.get("scheduler", "normal")),
                 "positive_prompt": _join_prompt_parts([
-                    _identity_stage_prompt_constraints(),
+                    _identity_stage_prompt_constraints(char),
+                    char.get("hairstyle_lock_positive", ""),
                     _identity_stage_pose_prompt(angle_name),
                     _identity_family_prompt_guidance(angle_family),
                     _compose_stage_prompt(char, gen_cfg),
                     gen_cfg.get("structural_guidance_prompt", ""),
                 ]),
                 "negative_prompt": _join_prompt_parts([
+                    char.get("hairstyle_lock_negative", ""),
                     _compose_stage_negative_prompt(char, gen_cfg),
                     _identity_stage_negative_prompt_constraints(),
                     _identity_stage_pose_negative_prompt(angle_name),

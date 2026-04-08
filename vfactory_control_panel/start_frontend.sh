@@ -13,5 +13,5 @@ if [ ! -d "node_modules" ]; then
   npm install
 fi
 
-echo "==> Starting Next.js on http://localhost:3000"
+echo "==> Starting Next.js on http://localhost:3050"
 npm run dev

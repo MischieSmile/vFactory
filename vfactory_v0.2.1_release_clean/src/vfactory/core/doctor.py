@@ -53,7 +53,7 @@ def run_doctor() -> None:
     models_dir = project_root() / cfg.get("paths", {}).get("models_dir", "models")
     checkpoint_policy = checkpoint_inventory()
     comfyui_dir = Path(
-        __import__("os").environ.get("COMFYUI_DIR", "/workspace/ComfyUI")
+        __import__("os").environ.get("COMFYUI_DIR", str(project_root() / "ComfyUI"))
     )
 
     ok_count = 0

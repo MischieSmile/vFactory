@@ -51,7 +51,7 @@ def score_stage3(body: Stage3ScoreRequest, db: Session = Depends(get_db)):
 @router.post("/export")
 def export_stage3(body: Stage3ExportRequest, db: Session = Depends(get_db)):
     cmd = [settings.vfactory_cmd, "export-dataset", body.character_id]
-    output_path = str(settings.chars_path / body.character_id / "exported")
+    output_path = str(settings.chars_path / body.character_id / "dataset")
     job = job_service.create_and_launch_job(
         db=db,
         job_type="stage3_export",

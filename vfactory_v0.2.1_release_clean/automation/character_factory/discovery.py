@@ -710,11 +710,75 @@ def _compact_text(value: str, limit: int = 18) -> str:
     return compact
 
 
+def _derive_identity_from_description(char: Mapping[str, Any]) -> tuple[str | None, str | None, bool]:
+    """Parse explicit age_band + gender_presentation + glasses from the character description.
+
+    Returns (age_band, gender_presentation, has_glasses). The first two are
+    None when not confidently derivable; has_glasses is False unless the
+    description mentions eyewear explicitly. Used by _discovery_archetype_tags
+    and the glasses bucket override to make Stage 1 honor the character brief
+    instead of silently defaulting to policy fallbacks. See P3.O4 (2026-04-07
+    gender) and P3.O9 (2026-04-08 glasses) for the failure modes this fixes.
+    """
+    import re
+    source = " ".join(
+        part for part in [str(char.get("description") or ""), str(char.get("positive_prompt_base") or "")] if part
+    ).lower()
+
+    # Gender detection — check nonbinary/androgynous first so they don't
+    # get shadowed by word-boundary matches on "man" inside "woman".
+    gender: str | None = None
+    if any(tok in source for tok in ("nonbinary", "non-binary", "androgynous", "ambiguous gender")):
+        gender = "nonbinary person"
+    elif re.search(r"\bwoman\b|\bfemale\b|\bfeminine\b|\blady\b|\bgirl\b", source):
+        gender = "woman"
+    elif re.search(r"\bman\b|\bmale\b|\bmasculine\b|\bguy\b|\bgentleman\b|\bboy\b", source):
+        gender = "man"
+
+    # Age detection — "45-year-old", "45 year old", "45yo"
+    age: str | None = None
+    age_match = re.search(r"(\d{1,2})[- ]?year[- ]?old|(\d{1,2})\s*yo\b", source)
+    if age_match:
+        try:
+            years = int(age_match.group(1) or age_match.group(2))
+        except (TypeError, ValueError):
+            years = None
+        if years is not None:
+            if years < 25:
+                age = "young adult"
+            elif years < 40:
+                age = "30s"
+            elif years < 55:
+                age = "middle-aged"
+            elif years < 70:
+                age = "60s"
+            else:
+                age = "elderly"
+
+    # Glasses detection — explicit eyewear mention in description. Without
+    # this, discovery's glasses bucket rotates randomly and may miss
+    # characters whose briefs explicitly call for glasses (P3.O9 — 2026-04-08).
+    has_glasses = any(tok in source for tok in ("glasses", "spectacles", "eyeglasses", "eyewear"))
+
+    return age, gender, has_glasses
+
+
 def _discovery_archetype_tags(char: Mapping[str, Any], cfg: DiscoveryStageConfig, sampled_vibes: list[str]) -> list[str]:
     source = " ".join(
         part for part in [str(char.get("description") or ""), str(char.get("positive_prompt_base") or "")] if part
     ).lower()
-    tags = [cfg.prompt_policy.age_band, cfg.prompt_policy.gender_presentation]
+    # Derive age + gender from the description when the operator wrote them
+    # explicitly. Policy defaults ("early 20s"/"woman") are the fallback when
+    # the description is silent. Without this, every character whose
+    # description disagreed with the policy defaults silently reverted to
+    # the defaults (see P3.O4 — 2026-04-07 eval_middle_man).
+    derived_age, derived_gender, _ = _derive_identity_from_description(char)
+    age_band = derived_age or cfg.prompt_policy.age_band
+    raw_gender = derived_gender or cfg.prompt_policy.gender_presentation
+    # SDXL emphasis weighting ONLY on derived gender, to force the sampler
+    # to honor the description over the model's heavy female-portrait bias.
+    weighted_gender = f"({raw_gender}:1.4)" if derived_gender else raw_gender
+    tags = [age_band, weighted_gender]
     if "goth" in source or "dark aesthetic" in source:
         tags.append("goth-leaning")
     if any(token in source for token in ("nerd", "coding", "programming", "book", "gaming", "philosophy")):
@@ -1043,6 +1107,15 @@ def build_discovery_prompt(
             fallback="plain interior background",
         ),
     }
+    # If the description explicitly mentions glasses, lock the glasses bucket
+    # ON with SDXL emphasis weighting instead of using the randomized rotation.
+    # Without this, the "glasses" token in the description never reaches the
+    # prompt and the random bucket may produce "no glasses" for all candidates.
+    # Same class of bug as the gender drift fix (P3.O4 — 2026-04-07).
+    # See P3.O9 (2026-04-08) for the failure mode.
+    _, _, _has_glasses_from_desc = _derive_identity_from_description(char)
+    if _has_glasses_from_desc:
+        discovery_buckets["glasses"] = "(wearing glasses:1.2), eyeglasses"
     sampled_hair_bucket = _join_prompt_parts([discovery_buckets["hair_color"], discovery_buckets["hair_shape"]])
     normalized_backend = normalize_discovery_backend_name(backend_name)
     if normalized_backend in {"flux_discovery", "sdxl_discovery"}:
@@ -1149,6 +1222,15 @@ def build_discovery_negative_prompt(char: Mapping[str, Any], raw_cfg: Mapping[st
         dynamic_negatives.extend(["blonde hair", "red hair", "ginger hair"])
     if any(token in source for token in ("minimal makeup", "minimalist", "bare-face", "dark eyeliner")):
         dynamic_negatives.extend(["heavy makeup", "glam makeup", "bold colorful makeup"])
+    # Gender anti-drift: push away from the opposite gender when the
+    # description is explicit. Counters SDXL's strong female-portrait prior
+    # that beat the positive prompt in eval_middle_man (P3.O4 2026-04-07).
+    # Nonbinary descriptions intentionally get no push — preserving ambiguity.
+    _, _derived_gender_for_neg, _ = _derive_identity_from_description(char)
+    if _derived_gender_for_neg == "man":
+        dynamic_negatives.extend(["woman", "female", "feminine", "feminine features"])
+    elif _derived_gender_for_neg == "woman":
+        dynamic_negatives.extend(["man", "male", "masculine", "masculine features", "beard", "mustache"])
     parts = [
         str(char.get("negative_prompt") or "ugly, deformed").strip(),
         _join_prompt_parts(dynamic_negatives),

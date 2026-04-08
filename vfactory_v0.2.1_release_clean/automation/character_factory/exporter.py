@@ -42,14 +42,14 @@ def export_dataset(char_id: str) -> dict:
     if decisions_path.exists():
         with open(decisions_path) as f:
             decisions = json.load(f)
-        approved = [d for d in decisions if d.get("selected_for_dataset") or d.get("decision") in ("pass", "approved")]
+        approved = [d for d in decisions if d.get("selected_for_dataset")]
     elif curation_manifest_path.exists():
         with open(curation_manifest_path) as f:
             curated = json.load(f)
         curation_summary = dict(curated.get("summary") or {})
         approved = [
             item for item in curated.get("items", [])
-            if item.get("selected_for_dataset") or item.get("decision") == "pass"
+            if item.get("selected_for_dataset")
         ]
     else:
         # Fall back to scorecard pass items
